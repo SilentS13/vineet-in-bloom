@@ -1,0 +1,105 @@
+@font-face{font-family:Barlow;src:url(fonts/Barlow200.ttf);font-weight:200;font-display:swap}
+@font-face{font-family:Barlow;src:url(fonts/Barlow300.ttf);font-weight:300;font-display:swap}
+@font-face{font-family:Barlow;src:url(fonts/italic.woff2);font-style:italic;font-weight:300;font-display:swap}
+@font-face{font-family:Track;src:url(fonts/BarlowCondensed300.ttf);font-weight:300;font-display:swap}
+@font-face{font-family:Track;src:url(fonts/BarlowCondensed200.ttf);font-weight:200;font-display:swap}
+@font-face{font-family:Text;src:url(flex.ttf);font-weight:400;font-display:swap}
+:root{--timing:.45s cubic-bezier(.21,.7,.3,1);--space:8px}
+html body,button,select,dialog,.intro,.reading p{font-family:Text,Bloom,sans-serif;font-weight:400}
+body :is(h2,h3,.project h3,.sleeve-name,.dialog-inner h2){font-family:Barlow,sans-serif;font-weight:300;letter-spacing:-.033em}
+body .hero h1{font:200 clamp(78px,9.5vw,150px)/.97 Barlow,sans-serif;letter-spacing:-.045em}
+body .eyebrow,.sleeve-credit,.sleeve-kind,.art-caption,#counter,.project-meta,.credential-issuer,.chapter{font-family:Track,sans-serif;font-weight:300}
+body .eyebrow{font-size:15px;letter-spacing:.17em}
+.contact h2{font:italic 300 clamp(38px,6.6vw,100px)/1.08 Barlow,sans-serif}
+#flower-slot,#pause{display:block;border:0;padding:0;background:none;color:inherit;cursor:pointer}
+#pause{font-size:16px;border-radius:50%;height:44px;width:44px;margin-left:14px;border:1px solid #9986ac66}
+#theme{margin-left:8px}
+.art-caption{font-size:15px}
+#botany{letter-spacing:.1em;text-transform:uppercase}
+.header nav a{position:relative}
+.header nav a:after{content:'';position:absolute;left:0;right:0;bottom:-3px;height:1px;background:linear-gradient(90deg,#e49ca7,#a397e1);transform:scaleX(0);transition:transform var(--timing)}
+.header nav a.here:after,.header nav a:hover:after{transform:scaleX(1)}
+.header,#wash,body,.button{transition:background-color .55s,color .5s,transform var(--timing)}
+#work:before{background:radial-gradient(ellipse at 10% 35%,#64468155,transparent 50%),linear-gradient(transparent,#242039 70px,#11121b)}
+#contact{background:radial-gradient(ellipse at 15% 75%,#bbdeff55,transparent 62%),radial-gradient(ellipse at 90% 90%,#ffc9dd55,transparent 66%)}
+.modes{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:20px 0 24px}
+.modes button,.modes select{background:none;color:inherit;border:1px solid #9986ac88;border-radius:32px;min-height:44px;min-width:44px;padding:8px 16px;font-size:14px}
+.modes button[aria-pressed=true]{color:#252139;background:#f3eafa}
+.modes select option{color:#27243a}
+#work .project-grid.shelf{display:flex;flex-flow:row nowrap;overflow-x:auto;scroll-snap-type:x mandatory;gap:32px;padding:20px 0 36px;scrollbar-color:#ba9ccc #ffffff16}
+.shelf .project{flex:0 0 min(77vw,420px);scroll-snap-align:start}
+.jacket{position:relative;isolation:isolate;perspective:1000px}
+.jacket:before{content:'';position:absolute;inset:6%;border-radius:50%;background:repeating-radial-gradient(#fff1 0 1px,transparent 1px 3px),conic-gradient(#b4cfea,#eee2ff,#f4c8b9,#acf0ec,#eee5ff,#b4cfea);mask-image:radial-gradient(transparent 10%,#000 11%);transition:transform .78s ease;z-index:-1}
+#work .jacket .sleeve{transition:transform .5s ease}
+@media(hover:hover){html:not(.still) #work .project-open:is(:hover,:focus-visible) .sleeve{transform:translateX(-3%) scale(.94) rotateY(var(--ry,-5deg)) rotateX(var(--rx,0deg))}
+html:not(.still) .project-open:is(:hover,:focus-visible) .jacket:before{transform:translateX(15%) rotate(38deg)}}
+.reading{counter-reset:track}
+.reading h3:before{counter-increment:track;content:'0' counter(track) '　';font:300 18px Track;opacity:.8}
+#readbar{position:fixed;top:0;left:0;width:100%;height:3px;background:linear-gradient(90deg,#ca7992,#7777cb);transform-origin:left;z-index:6}
+#gallery{display:flex;gap:12px;font-size:13px}
+#gallery img{width:100%;display:block;margin-bottom:6px}
+#share{margin-block:10px}
+.credential-grid{border-left:1px solid #af8db999;padding-left:24px}
+.credential{position:relative}
+[hidden]{display:none!important}
+:focus-visible{outline:3px solid #b881d4;outline-offset:3px}
+.still *,.still *:before,.still *:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+.still .reveal{opacity:1!important;transform:none!important}
+@media(max-width:900px){#pause{margin-left:auto}.header #theme{margin-right:6px}.header nav{margin-left:0}}
+@media(max-width:650px){body .hero h1{font-size:22vw}.modes{gap:5px}.modes button{padding:6px 10px;font-size:13px}.sleeve-kind{font-size:4cqw}.sleeve-credit{font-size:3.4cqw}#pause{margin-left:auto}}
+@media print{
+@page{margin:14mm}
+html body,body *{background:white!important;color:black!important;opacity:1!important;transform:none!important;animation:none!important;box-shadow:none!important}
+body :is(header,footer,canvas,button,.modes,.hero-visual,.actions,.hero-foot,.about-art,#cases,#beyond,#wash,.archive-note,.jacket,.filters,.contact h2,.contact p,.contact-note,.contact-inner>.eyebrow,.art-caption),body:before,#work:before{display:none!important}
+main :is(.hero,.section,.wrap,.about-inner,.contact,.education-card,.project-grid,.credential-grid,.journey-grid,.project,.project-open,.credential){display:block!important;width:auto!important;height:auto!important;min-height:0!important;max-width:none!important;padding:2px!important;margin:3px 0!important;overflow:visible!important}
+main :is(h1,h2,h3,p,.eyebrow,.intro,.section-note,.about-inner p,.project p){font:400 10pt/1.35 Text!important;margin:2px 0!important;max-width:none!important}
+main :is(h1,h2){font-size:17pt!important}main h3{font-size:13pt!important}h1 br{display:none}.project,.credential{break-inside:avoid}.contact-links a:after{content:' ' attr(href)}.contact-links{display:block!important}.contact-links a{display:block!important;font-size:9pt!important}
+}
+.vol{font-weight:200;font-size:1.3em}
+#credentials .credential-grid{display:flex;flex-direction:column;gap:0;position:relative}
+#credentials .credential{padding:24px 0;border-bottom:1px solid #a486b342}
+#credentials .credential:before{content:'';display:block;position:absolute;left:-30px;top:30px;width:9px;height:9px;background:linear-gradient(135deg,#ffa8c8,#9481ce);border:1px solid #fff;border-radius:100%}
+#credentials .credential h3{margin-block:6px}
+@media(min-width:800px){#credentials .credential{display:grid;grid-template-columns:1fr 3fr 1fr;align-items:center;gap:18px}#credentials .credential p{margin:0}}
+@media(hover:hover) and (pointer:fine){body:after{content:'';width:26px;height:26px;position:fixed;top:-13px;left:-13px;transform:translate(var(--px,-60px),var(--py,-60px));border:1px solid #b58cc788;border-radius:50%;pointer-events:none;z-index:90;transition:transform .11s ease-out}.still body:after{display:none}}
+@media print{#credentials .credential-grid{display:block!important}body:after{display:none}h1 span:before{content:' '}.gradient-text{-webkit-text-fill-color:black!important}html body .contact-links{display:grid!important;grid-template-columns:1fr}html body .contact-links a{padding:0!important;margin:0!important;height:auto!important;min-height:0!important}}
+/* Keep the gradient and thread on separate compositor layers. */
+#opening[open]:before{will-change:opacity}
+@media (max-width:700px),(update:slow){
+ .header{backdrop-filter:none}
+}
+body:has(#details[open]) .gradient-text{animation-play-state:paused}
+#opening[open] #flower{will-change:transform}
+body:before{will-change:transform}
+/* Closing either dialog must not reflow every chapter or move the landing target. */
+html{scrollbar-gutter:stable}
+#journey-line{position:absolute;z-index:2;pointer-events:none;overflow:hidden}
+.drawing #journey-line{visibility:hidden}
+.night #silk stop:first-child{stop-color:#ddb7fc}
+.drawing #flower,.still #flower{transform:none}
+#finale{visibility:hidden}
+@keyframes unveilName{from{clip-path:inset(0 100% 0 0);translate:0 .06em}to{clip-path:inset(0 -4% 0 0);translate:0 0}}
+@media(prefers-reduced-motion:no-preference){
+ .landing .hero-copy h1{animation:unveilName .87s .1s cubic-bezier(.32,.03,.24,1) both}
+ .landing .hero-copy h1 .gradient-text{display:inline-block;animation:unveilName .84s .34s cubic-bezier(.32,.03,.24,1) both}
+ .landing .intro{animation-delay:.48s}
+ .landing .actions{animation-delay:.62s}
+}
+@media print{#journey-line{display:none}}
+/* Let each chapter unfold across more of the viewport. */
+@keyframes chapterRise{from{opacity:.08;transform:translateY(28px)}to{opacity:1;transform:none}}
+@supports(animation-timeline:view()){
+ @media(prefers-reduced-motion:no-preference){
+  html:not(.still) :is(.section-top,.about-inner,.credential,.journey-grid,.interests article,.contact-inner h2){
+   animation:chapterRise cubic-bezier(.24,.54,.34,1) both;
+   animation-timeline:view();
+   animation-range:entry 0% entry 65%
+  }
+  html:not(.still) #work .project-grid:not(.shelf) .project{
+   animation:chapterRise ease-out both;animation-timeline:view();animation-range:entry 0% entry 44%
+  }
+  html:not(.still) :is(.section-top,.about-inner,.credential,.journey-grid,.project):focus-within{animation:none}
+ }
+}
+html.still{scroll-behavior:auto}
+main[tabindex="-1"]:focus,section[tabindex="-1"]:focus{outline:none}

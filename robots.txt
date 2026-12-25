@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://vineet-in-bloom.karnavatiuni-1484.chatgpt.site/sitemap.xml
