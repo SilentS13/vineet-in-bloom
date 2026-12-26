@@ -144,3 +144,20 @@ main[tabindex="-1"]:focus,section[tabindex="-1"]:focus{outline:none}
  #work #right{right:0}
  #work .project-grid.shelf{padding-top:28px}
 }
+
+/* Album liner, spine and the disc beneath the front cover. */
+@media screen{
+ html #details[open],html #details[open] .reading{animation:none}
+ html #details[open]{background:transparent}
+ #details:before{display:none}
+ .album-paper{position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(ellipse at 10% 40%,color-mix(in srgb,var(--tint) 45%,transparent),transparent 67%),linear-gradient(135deg,#fff6ef,#fae4f2 44%,#d9edff)}
+ .night .album-paper{background:radial-gradient(ellipse at 10% 40%,color-mix(in srgb,var(--tint) 20%,transparent),transparent 67%),linear-gradient(145deg,#11121b,#292340,#162441)}
+ #cover{transform-origin:0 0;isolation:isolate;z-index:1;perspective:none;position:sticky}
+ #cover:before{content:'';position:absolute;inset:1px;z-index:-1;background:radial-gradient(circle,#fdf7ff 1%,var(--tint) 1.5% 14%,transparent 14.5% 45%,#272039 46%,transparent 46.5%),repeating-radial-gradient(circle,#272339 0 1px,transparent 2px 4px),conic-gradient(#332f43,#9792ac,#201c31,#a592a4,#332f43);clip-path:circle(47%);pointer-events:none}
+ #cover .sleeve{transform-origin:left center;backface-visibility:hidden}
+ #cover .sleeve:not(.out){background:var(--tint)}
+ .in-reader{visibility:hidden}
+ #details.returning>*{pointer-events:none}
+ #details.returning{touch-action:none}
+ @media(max-width:800px){#details #cover{position:relative;top:auto}}
+}
