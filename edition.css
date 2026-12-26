@@ -274,3 +274,27 @@ main[tabindex="-1"]:focus,section[tabindex="-1"]:focus{outline:none}
  #tally{margin:0}
 }
 @media print{.campus{padding:0;border:none}}
+
+/* v1.7 · interlude and outro */
+#beyond h2 em{font:italic 400 .94em var(--serif)}
+#beyond .interests article{display:grid;grid-template-columns:clamp(44px,5vw,72px) 1fr;gap:clamp(14px,2vw,32px);padding:26px 0}
+#beyond svg{width:100%;fill:none;stroke:#916898;stroke-width:1.3;stroke-linecap:round}
+.night #beyond svg{stroke:#dfbfee}
+#beyond h3{font:300 clamp(24px,2.2vw,34px)/1.15 Barlow,sans-serif;margin:0 0 12px}
+#beyond .interests p{line-height:1.7;margin:0}
+@media(min-width:901px){
+ #beyond{grid-template-columns: .8fr 1.2fr;gap:6%}
+ #beyond>div:first-child{position:sticky;top:22vh}
+}
+@media(max-width:900px){#beyond{display:block}}
+@media screen{
+ #contact{background:radial-gradient(ellipse at 50% 82%,#ce9ae630,transparent 58%),radial-gradient(ellipse at 12% 88%,#9fcfff52,transparent 58%),radial-gradient(ellipse at 92% 60%,#ffadbd40,transparent 65%)}
+ #contact h2{font-size:clamp(30px,9vw,82px);line-height:1.14}
+ #contact p{max-width:48ch;margin:24px auto 0;line-height:1.65;text-wrap:pretty}
+ #contact .button{min-height:46px}
+}
+@media screen and (max-width:650px){
+ #contact .contact-links{display:grid;grid-template-columns:1fr 1fr;max-width:370px;margin:auto;gap:10px}
+ #contact .button{padding-inline:6px}
+ #contact .primary,#contact #email{grid-column:1/-1}
+}
