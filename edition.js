@@ -103,10 +103,29 @@ function copyText(button,text){
 }
 pick('email').onclick=e=>copyText(e.currentTarget,'silentshark12@gmail.com');
 pick('share').onclick=e=>copyText(e.currentTarget,location.href);
-pick('issuer').onchange=e=>{
- for(const a of document.querySelectorAll('.credential'))a.hidden=e.target.value!=='All'&&a.querySelector('.credential-issuer').textContent!==e.target.value;
- scheduleArt()
+const entries16 = [...document.querySelectorAll('.credential')];
+const expand16 = pick('expandEntries');
+function listCredentials(expanded) {
+ const issuer = pick('issuer').value;
+ let count = 0;
+ for (const row of entries16) {
+  const match = issuer === 'All' || row.querySelector('.credential-issuer').textContent === issuer;
+  if (match) count++;
+  row.hidden = !match || (!expanded && count > 6);
+ }
+ pick('tally').textContent = (expanded ? count : Math.min(6,count)) + ' of ' + count;
+ expand16.hidden = count <= 6;
+ expand16.setAttribute('aria-expanded', String(expanded));
+ expand16.textContent = expanded ? 'Show fewer' : 'Show all ' + count;
+ scheduleArt();
+}
+pick('issuer').onchange = () => listCredentials(false);
+expand16.onclick = () => {
+ const opening = expand16.getAttribute('aria-expanded') !== 'true';
+ listCredentials(opening);
+ if (!opening) pick('issuer').focus();
 };
+listCredentials(false);
 pick('print').onclick=()=>window.print();
 window.addEventListener('beforeprint',()=>document.querySelectorAll('.project[hidden],.credential[hidden]').forEach(el=>{el.dataset.restore='';el.hidden=false}));
 window.addEventListener('afterprint',()=>document.querySelectorAll('[data-restore]').forEach(el=>{el.hidden=true;delete el.dataset.restore}));
