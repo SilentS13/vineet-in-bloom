@@ -5,10 +5,10 @@ const dialog=document.querySelector('#details');let opener;
 document.querySelectorAll('.project-open').forEach(b=>b.addEventListener('click',()=>{opener=b;const p=projects[b.dataset.project];document.querySelector('#detail-kind').textContent=p.kind.toUpperCase();document.querySelector('#detail-title').textContent=p.title;document.querySelector('#detail-summary').textContent=p.summary;document.querySelector('#detail-list').replaceChildren(...p.topics.map(t=>{const li=document.createElement('li');li.textContent=t;return li;}));document.querySelector('#detail-tags').replaceChildren(...p.stack.map(t=>{const span=document.createElement('span');span.textContent=t;return span;})); const links=document.querySelector('#detail-links');links.replaceChildren(); const addLink=(url,label)=>{const a=document.createElement('a');a.className='button primary';a.href=url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=label;links.append(a);};addLink(p.repo,p.repoLabel||'View GitHub repository');if(p.demo)addLink(p.demo,'Open live demo');const study=document.getElementById('study-'+p.id);
 document.querySelector('#question').textContent=study.querySelector('summary').textContent;
 document.querySelector('#story').textContent=study.querySelector('p').textContent;
-ensureSleeve(b);const sourceArt=b.querySelector('.project-art'),previous=document.querySelector('#cover .sleeve'),origin=sourceArt.getBoundingClientRect();
+ensureSleeve(b);const sourceArt=b.querySelector('.project-art'),previous=dialog.open?document.querySelector('#cover .sleeve'):null,origin=sourceArt.getBoundingClientRect();
 document.querySelector('#cover').replaceChildren(sourceArt.cloneNode(true));
 if(!dialog.open)dialog.showModal();dialog.scrollTop=0;
-openAlbum(p.id,origin,previous);booklet(p);
+booklet(p);openAlbum(p.id,origin,previous);
 const available=[...cards].filter(c=>!c.hidden);
 const pos=available.indexOf(b.closest('.project'));
 document.querySelector('#counter').textContent=(pos+1)+' / '+available.length;
@@ -18,7 +18,7 @@ for(const step of [-1,1]){
  control.onclick=()=>{const next=available[(pos+step+available.length)%available.length];next.querySelector('button').click();
  }
 }}));
-document.querySelectorAll('.close,.close-bottom').forEach(b=>b.addEventListener('click',()=>dialog.close()));dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close();});dialog.addEventListener('close',()=>{opener?.focus({preventScroll:true});if(opener&&opener.getBoundingClientRect().top>innerHeight)opener.scrollIntoView({block:'center',behavior:'instant'})});
+document.querySelectorAll('.close,.close-bottom').forEach(b=>b.addEventListener('click',()=>closeAlbum()));dialog.addEventListener('click',e=>{if(e.target===dialog)closeAlbum();});dialog.addEventListener('close',()=>{opener?.focus({preventScroll:true});if(opener&&opener.getBoundingClientRect().top>innerHeight)opener.scrollIntoView({block:'center',behavior:'instant'})});
 const menu=document.querySelector('#menu'),nav=document.querySelector('#nav');menu.addEventListener('click',()=>{const open=nav.classList.toggle('open');menu.setAttribute('aria-expanded',String(open));menu.textContent=open?'Close':'Menu';});nav.querySelectorAll('a').forEach(a=>a.addEventListener('click',()=>{nav.classList.remove('open');menu.setAttribute('aria-expanded','false');menu.textContent='Menu';}));
 const flower=document.querySelector('#flower'),ctx=flower.getContext('2d'),motion=window.motionPolicy;
 const slot=document.querySelector('#flower-slot');

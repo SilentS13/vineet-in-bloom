@@ -115,7 +115,7 @@ let navigating=false;
 function booklet(project){
  sync();
  document.title=project.title+' · Vineet Shinde';
- const route='/'+project.id+'.html';
+ const route=new URL(project.id+'.html',location.href).pathname;
  if(!navigating&&location.pathname!==route){
   if(history.state?.reader)history.replaceState(history.state,'',route);
   else history.pushState({reader:true,from:true},'',route)
@@ -149,7 +149,7 @@ dialog.addEventListener('close',()=>{
  document.title=originalTitle;sync();
  if(history.state?.reader){
   if(history.state.from)history.back();
-  else{history.replaceState(null,'','/#work');pick('work').scrollIntoView({behavior:'instant'})}
+  else{history.replaceState(null,'','./#work');pick('work').scrollIntoView({behavior:'instant'})}
  }
 });
 function visitAlbum(id){
@@ -158,8 +158,8 @@ function visitAlbum(id){
  navigating=true;el.click();navigating=false
 }
 window.addEventListener('popstate',()=>{
- if(history.state?.reader)visitAlbum(location.pathname.slice(1,-5));
- else if(dialog.open)dialog.close()
+ if(history.state?.reader)visitAlbum(location.pathname.split('/').pop().slice(0,-5));
+ else if(dialog.open)closeAlbum()
 });
 if(document.body.dataset.album){
  history.replaceState({reader:true},'',location.href);
