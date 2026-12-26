@@ -3,9 +3,10 @@
 @font-face{font-family:Barlow;src:url(fonts/italic.woff2);font-style:italic;font-weight:300;font-display:swap}
 @font-face{font-family:Track;src:url(fonts/BarlowCondensed300.ttf);font-weight:300;font-display:swap}
 @font-face{font-family:Track;src:url(fonts/BarlowCondensed200.ttf);font-weight:200;font-display:swap}
-@font-face{font-family:Text;src:url(flex.ttf);font-weight:400;font-display:swap}
+@font-face{font-family:"Google Sans Text";src:local("Google Sans Text Regular"),local("Google Sans Text"),local("GoogleSansText-Regular");font-weight:400;font-display:swap}
+@font-face{font-family:Text;src:url(body.ttf) format("truetype");font-weight:350 600;font-display:swap}
 :root{--timing:.45s cubic-bezier(.21,.7,.3,1);--space:8px}
-html body,button,select,dialog,.intro,.reading p{font-family:Text,Bloom,sans-serif;font-weight:400}
+html body,button,select,dialog,.intro,.reading p{font-family:"Google Sans Text",Text,sans-serif;font-weight:380}
 body :is(h2,h3,.project h3,.sleeve-name,.dialog-inner h2){font-family:Barlow,sans-serif;font-weight:300;letter-spacing:-.033em}
 body .hero h1{font:200 clamp(78px,9.5vw,150px)/.97 Barlow,sans-serif;letter-spacing:-.045em}
 body .eyebrow,.sleeve-credit,.sleeve-kind,.art-caption,#counter,.project-meta,.credential-issuer,.chapter{font-family:Track,sans-serif;font-weight:300}
@@ -215,4 +216,42 @@ main[tabindex="-1"]:focus,section[tabindex="-1"]:focus{outline:none}
  .colophon{text-align:center;margin-top:22px;font-size:15px}
  @media(min-width:801px){#details .dialog-inner{grid-template-columns:minmax(0,.91fr) minmax(0,1.15fr);gap:4vw;padding-top:max(82px,10vh)}}
  @media(max-width:800px){#details .reading{max-width:570px;margin-inline:auto}#details .dialog-inner{padding-inline:4.5%}.imprint svg{width:50px;height:48px}}
+}
+
+/* v1.5 — display lettering, text and liner notes */
+@media screen{
+ :root{--serif:Georgia,"Times New Roman","Noto Serif",serif}
+ body .hero h1{font-size:clamp(86px,10.3vw,156px);line-height:.96;letter-spacing:-.047em}
+ .hero-copy .intro{max-width:41ch;font-size:clamp(17px,1.36vw,20px);line-height:1.62;text-wrap:pretty}
+ body .eyebrow{font:300 16px/1.4 Track,sans-serif;letter-spacing:.14em}
+ .eyebrow .vol{font:italic 400 1.12em/1 var(--serif);letter-spacing:.015em}
+ .section-top h2,.about-inner h2,#cases h2,#beyond h2{font:300 clamp(42px,5.35vw,80px)/1.06 Barlow,sans-serif;letter-spacing:-.045em;text-wrap:balance}
+ .section-top h2 em,.contact h2 em{font:italic 400 .93em/1.1 var(--serif);letter-spacing:-.05em}
+ .contact h2 .gradient-text{padding-right:.1em}
+ .contact h2 .gradient-text em{color:inherit}
+ body .section-note,.project-open p,.reading p,.reading li{line-height:1.65;text-wrap:pretty}
+ #work .project:not([hidden]) .sleeve-name,#cover .sleeve-name{font:300 6.45cqw/1.08 Barlow,sans-serif;letter-spacing:-.035em}
+ .sleeve-kind,.sleeve-credit{letter-spacing:.08em}
+ #details .reading #detail-title{font-size:clamp(34px,4vw,58px);line-height:1.06;text-wrap:balance}
+ #details .reading #detail-summary{font:italic 300 clamp(21px,1.72vw,26px)/1.37 Barlow,sans-serif;text-wrap:pretty}
+ .reading .colophon{font:italic 400 17px/1.5 var(--serif);letter-spacing:.01em;text-transform:none}
+ #details .leaf :is(p,li){font-size:clamp(16px,1.15vw,18px);line-height:1.7}
+ #details .leaf>h3:first-child,.imprint{letter-spacing:.105em}
+ .header nav a,.button,.filter,.modes button{font-weight:400}
+ @media(max-width:800px){
+  body .hero h1{font-size:clamp(72px,21vw,112px)}
+  .section-top h2,.about-inner h2,#cases h2,#beyond h2{font-size:clamp(36px,10.4vw,58px)}
+  body .eyebrow{font-size:clamp(14px,3.65vw,16px);letter-spacing:.1em}
+  .contact h2{font-size:clamp(32px,10.5vw,62px)}
+  .hero-copy .intro{line-height:1.56}
+  .reading .colophon{font-size:16px}
+ }
+ @media(max-width:380px){
+  .hero-copy .eyebrow{letter-spacing:.055em}
+  #details .reading #detail-title{font-size:30px}
+  .imprint{font-size:15px}
+ }
+}
+@media(min-width:761px) and (max-width:900px){
+ .header nav{margin-left:clamp(18px,3vw,28px);font-size:14px;gap:clamp(12px,1.8vw,16px)}
 }
