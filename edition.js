@@ -12,13 +12,29 @@ slot.onclick=()=>{
  fastBloom=!paused;
  elapsed=paused?target:Math.max(elapsed,target-2880);bloom(elapsed/1000);sync()
 };
-function changeMode(shelf){
- grid.classList.toggle('shelf',shelf);
- for(const id of ['left','right'])pick(id).hidden=!shelf;
- pick('grid').setAttribute('aria-pressed',!shelf);pick('shelf').setAttribute('aria-pressed',shelf);
+const tracks=document.createElement('button');
+tracks.id='tracks';tracks.textContent='Tracklist';
+tracks.setAttribute('aria-pressed','false');
+pick('shelf').after(tracks);
+const modes=tracks.parentElement;
+modes.setAttribute('role','group');
+modes.setAttribute('aria-label','Project view');
+const catalogue=Object.keys(editions);
+for(const button of grid.querySelectorAll('.project-open')){
+ const id=button.dataset.project;
+ button.dataset.track=String(catalogue.indexOf(id)+1).padStart(2,'0');
+ const kind=document.createElement('span');
+ kind.className='track-kind';kind.textContent=editions[id][1];
+ button.append(kind)
+}
+function changeMode(mode){
+ grid.classList.toggle('shelf',mode==='shelf');
+ grid.classList.toggle('tracks',mode==='tracks');
+ for(const id of ['left','right'])pick(id).hidden=mode!=='shelf';
+ for(const id of ['grid','shelf','tracks'])pick(id).setAttribute('aria-pressed',String(id===mode));
  grid.scrollLeft=0;scheduleArt()
 }
-pick('grid').onclick=()=>changeMode(false);pick('shelf').onclick=()=>changeMode(true);
+for(const id of ['grid','shelf','tracks'])pick(id).onclick=()=>changeMode(id);
 for(const [key,dir] of [['left',-1],['right',1]])pick(key).onclick=()=>{
  const width=grid.querySelector('.project:not([hidden])').offsetWidth;
  grid.scrollBy({left:dir*(width+32),behavior:paused?'instant':'smooth'})
