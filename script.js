@@ -34,12 +34,9 @@ function pearl(x,y,size){
  for(const [at,color] of pearlStops)glow.addColorStop(at,color);
  ctx.strokeStyle=glow;ctx.globalAlpha=.72;ctx.lineWidth*=1.38
 }
-function bloomInk(){
- if(!document.documentElement.classList.contains('night'))return ink;
- const moon=ctx.createLinearGradient(40,310,440,70);
- ['#edbadc','#ddbbf7','#c3cbfb','#ddb7fc'].forEach((c,i)=>moon.addColorStop(i/3,c));
- return moon
-}
+const moon=ctx.createLinearGradient(40,310,440,70);
+['#edbadc','#ddbbf7','#c3cbfb','#ddb7fc'].forEach((c,i)=>moon.addColorStop(i/3,c));
+function bloomInk(){return document.documentElement.classList.contains('night')?moon:ink}
 ctx.strokeStyle=ink;ctx.lineWidth=1.65;ctx.lineCap='round';
 // Each specimen is one continuous cubic stroke. Keep the two thread
 // tangents independent of the number of curves inside the flower.
@@ -240,12 +237,39 @@ function specimenPath({stem,crown,out,groups}){
  return [...base,...aligned.flatMap(s=>s.slice(2)),...parse(out)]
 }
 const strokes=specimens.map(specimenPath);
-// Measure only the petals. Both anchored ends stay visible during a redraw.
-const pairs=strokes.map((a,i)=>{
- const guide=document.createElementNS('http://www.w3.org/2000/svg','path');
- guide.setAttribute('d','M'+a.slice(24,26).join(' ')+' C'+a.slice(26,-6).join(' '));
- return {a,b:strokes[(i+1)%strokes.length],length:guide.getTotalLength()}
-});
+// Cache arc distances once. Stop on an exact cubic, even when the stem
+// bends under the pointer, instead of dashing the full path every frame.
+function arcTable(points,first,last){
+ const lengths=[0];
+ let x=points[first],y=points[first+1],sum=0;
+ for(let j=first;j<last;j+=6){
+  for(let k=1;k<=16;k++){
+   const t=k/16,u=1-t;
+   const sample=i=>u*u*u*points[i]+3*u*u*t*points[i+2]+3*u*t*t*points[i+4]+t*t*t*points[i+6];
+   const a=sample(j),b=sample(j+1);
+   sum+=Math.hypot(a-x,b-y);lengths.push(sum);x=a;y=b
+  }
+ }
+ return lengths
+}
+function penAt(table,progress){
+ const length=table.at(-1)*progress;
+ let lo=0,hi=table.length-1;
+ while(hi-lo>1){
+  const mid=(hi+lo)>>1;
+  if(table[mid]<length)lo=mid;else hi=mid
+ }
+ return (lo+(length-table[lo])/(table[hi]-table[lo]||1))/16
+}
+function partialCurve(point,j,t){
+ const u=1-t;
+ const a=i=>u*point(i)+t*point(i+2);
+ const b=i=>u*a(i)+t*a(i+2);
+ const x=u*b(j)+t*b(j+2),y=u*b(j+1)+t*b(j+3);
+ ctx.bezierCurveTo(a(j),a(j+1),b(j),b(j+1),x,y);
+ return {x,y}
+}
+const pairs=strokes.map((a,i)=>({a,b:strokes[(i+1)%strokes.length],arc:arcTable(a,24,a.length-8)}));
 const ease=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
 let thin=false;
 function resizeBloom(width=slot.clientWidth){
@@ -350,12 +374,13 @@ function traceBloom(seconds,travel=1,edges=[],tailPath=null){
  const curve=j=>ctx.bezierCurveTo(coord(j),coord(j+1),coord(j+2),coord(j+3),coord(j+4),coord(j+5));
  for(let j=2;j<26;j+=6)curve(j);
  if(t>0){
-  ctx.stroke();ctx.beginPath();ctx.moveTo(coord(24),coord(25));
-  ctx.setLineDash([reveal*pairs[(i+Number(next))%pairs.length].length,10000])
- }
- for(let j=26;j<jEnd;j+=6)curve(j);
- if(t>0){
-  ctx.stroke();ctx.setLineDash([]);ctx.beginPath();ctx.moveTo(coord(jEnd),coord(jEnd+1))
+  const pen=penAt(pairs[(i+Number(next))%pairs.length].arc,reveal);
+  const end=24+6*Math.floor(pen);
+  for(let j=26;j<end;j+=6)curve(j);
+  if(end<jEnd)partialCurve(coord,end,pen%1);
+  ctx.moveTo(coord(jEnd),coord(jEnd+1))
+ }else{
+  for(let j=26;j<jEnd;j+=6)curve(j)
  }
  curve(jEnd+2);
  ctx.stroke()
@@ -384,7 +409,10 @@ document.addEventListener('resumeBloom',e=>{elapsed=e.detail;resizeBloom();sync(
 function draw(now){
  if(document.body.classList.contains("drawing")||motion.matches||dialog.open||!visible)return;
  const previous=elapsed;
- elapsed+=Math.max(0,now-start)*(fastBloom?2:1);start=now;
+ // Count the scheduled idle hold, but never skip petals after a stall.
+ const hold=Math.max(0,3120-previous%6000);
+ const delta=Math.max(0,now-start);
+ elapsed+=Math.min(delta,hold+50)*(fastBloom?2:1);start=now;
  if(previous%6000>elapsed%6000)fastBloom=false;
  const phase=elapsed%6000;
  if(sway.tick(now)||phase>=3120||previous%6000>phase)bloom(elapsed/1000);

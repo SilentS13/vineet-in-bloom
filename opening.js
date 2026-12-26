@@ -62,9 +62,9 @@ window.motionPolicy={get matches(){return paused},addEventListener:(type,fn)=>wi
 const intro=document.querySelector('#opening');
 const clamp=n=>Math.min(1,Math.max(0,n));
 const soften=n=>n*n*n*(10+n*(-15+6*n));
-let frame,start,w,h,density,scale,edges,path,length,landing,destination,guide,tail;
+let frame,start,w,h,density,scale,edges,points,arc,landing,destination,turning,tail,previous,dirty,priorPen;
 function layout(){
- w=intro.clientWidth;h=intro.clientHeight;density=studio.density(w,h);destination=null;
+ w=intro.clientWidth;h=intro.clientHeight;density=Math.min(studio.density(w,h),Math.max(1,Math.sqrt(1500000/(w*h))));destination=null;
  scale=Math.min(w*.82,h*.64)/500;
  flower.width=Math.round(w*density);flower.height=Math.round(h*density);
  const x=w/2/scale,y=h/2/scale;
@@ -73,30 +73,46 @@ function layout(){
  tail=openingStroke.length-2;
  edges={0:246-x,1:254+y,2:250-x*.6,3:250+y*.33,
         [tail-2]:250+x*.61,[tail-1]:250-y*.19,[tail]:254+x,[tail+1]:246-y};
- const points=openingStroke.map((v,i)=>edges[i]??v);
- const d='M'+points.slice(0,2).join(' ')+' C'+points.slice(2).join(' ');
- guide=document.createElementNS('http://www.w3.org/2000/svg','path');
- guide.setAttribute('d',d);length=guide.getTotalLength();path=new Path2D(d);
+ points=openingStroke.map((v,i)=>edges[i]??v);
+ arc=arcTable(points,0,tail);
+ priorPen=0;dirty=null
 }
 function paint(now){
+ if(!intro.open)return;
  start??=now;
- const ms=now-start;
- const travel=soften(clamp((ms-3430)/1610));
- if(ms>=3430&&!landing){
+ if(previous!=null&&!landing)start+=Math.max(0,now-previous-50);
+ previous=now;
+ if(now-start>=3430&&!landing){
+  // The veil and hero text share a compositor timeline from here.
+  start=now-3430;
   landing=true;document.body.classList.add('landing');
   document.dispatchEvent(new Event('settle'));
  }
+ const ms=now-start;
+ const travel=soften(clamp((ms-3430)/1610));
  // Do not read the landing rectangle until it exists. Even a zero blend
  // with an undefined dimension would invalidate the entire canvas transform.
  let size=scale,cx=w/2,cy=h/2,weight=1.55/scale,box;
  if(landing){
-  box=destination??=slot.getBoundingClientRect();
+  if(!destination){
+   destination=slot.getBoundingClientRect();
+   turning=turn(destination,document.documentElement.clientWidth)
+  }
+  box=destination;
   size+=(box.width/500-scale)*travel;
   cx+=(box.left+box.width/2-cx)*travel;
   cy+=(box.top+box.height/2-cy)*travel;
   weight+=((box.width<320?2.15:1.55)-weight)*travel;
  }
- ctx.resetTransform();ctx.clearRect(0,0,flower.width,flower.height);
+ ctx.resetTransform();
+ if(landing&&dirty)ctx.clearRect(...dirty);
+ // Include the leading and trailing control points in the clearing bounds.
+ const low=Math.min(-6,edges[0]*(1-travel)-6);
+ const top=Math.min(-6,edges[tail+1]*(1-travel)+260*travel-6);
+ const bottom=Math.max(506,edges[1]*(1-travel)+260*travel+6);
+ const left=Math.floor(density*(cx+(low-250)*size));
+ const y0=Math.floor(density*(cy+(top-250)*size));
+ dirty=[left,y0,flower.width-left,Math.ceil(density*(cy+(bottom-250)*size))-y0];
  ctx.setTransform(density*size,0,0,density*size,density*(cx-250*size),density*(cy-250*size));
  ctx.lineJoin=ctx.lineCap='round';
  ctx.lineWidth=weight;
@@ -106,20 +122,41 @@ function paint(now){
  if(!landing){
   const u=clamp(ms/3430);
   const progress=u-Math.sin(2*Math.PI*u)*.62/(2*Math.PI);
-  ctx.setLineDash([Math.max(.01,length*progress),length+2]);ctx.stroke(path);
-  const tip=guide.getPointAtLength(length*progress);
+  const pen=penAt(arc,progress),last=6*Math.floor(pen);
+  // Repaint only the moving nib and its fading trail. Clip the whole
+  // stroke so intersecting petals inside that area remain intact.
+  const from=6*Math.floor(penAt(arc,Math.max(0,progress-1.5*pearlRadius/(size*arc.at(-1)))));
+  let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
+  for(let j=priorPen;j<=last+6;j+=2){
+   x0=Math.min(x0,points[j]);x1=Math.max(x1,points[j]);
+   y0=Math.min(y0,points[j+1]);y1=Math.max(y1,points[j+1])
+  }
+  priorPen=from;
+  const pad=4*density;
+  const l=Math.floor(density*(cx+(x0-250)*size)-pad),r=Math.ceil(density*(cx+(x1-250)*size)+pad);
+  const topPx=Math.floor(density*(cy+(y0-250)*size)-pad),bottomPx=Math.ceil(density*(cy+(y1-250)*size)+pad);
+  ctx.save();ctx.resetTransform();ctx.clearRect(l,topPx,r-l,bottomPx-topPx);
+  ctx.beginPath();ctx.rect(l,topPx,r-l,bottomPx-topPx);ctx.clip();
+  ctx.setTransform(density*size,0,0,density*size,density*(cx-250*size),density*(cy-250*size));
+  ctx.beginPath();ctx.moveTo(points[0],points[1]);
+  const segment=j=>ctx.bezierCurveTo(points[j+2],points[j+3],points[j+4],points[j+5],points[j+6],points[j+7]);
+  for(let j=0;j<last;j+=6)segment(j);
+  const tip=last<tail?partialCurve(i=>points[i],last,pen%1):{x:points[tail],y:points[tail+1]};
+  ctx.stroke();
   ctx.save();pearl(tip.x,tip.y,size);
-  const trail=Math.min(pearlRadius*1.5/size,length*progress);
-  ctx.setLineDash([Math.max(.01,trail),length+100]);ctx.lineDashOffset=trail-length*progress;ctx.stroke(path);ctx.restore()
+  ctx.beginPath();ctx.moveTo(points[from],points[from+1]);
+  for(let j=from;j<last;j+=6)segment(j);
+  if(last<tail)partialCurve(i=>points[i],last,pen%1);
+  ctx.stroke();ctx.restore();ctx.restore()
  }else{
-  intro.style.setProperty('--veil',1-soften(clamp((ms-3500)/1320)));
+
   const tailPath=new Path2D();
   ctx.setLineDash([]);traceBloom(clock/1000,travel,edges,tailPath);
   let px=500+(edges[tail]-500)*(1-travel),py=260+(edges[tail+1]-260)*(1-travel);
   // Draw past the bloom along exactly the same cubic used by the scroll path.
   const v=clamp((ms-4500)/540),u=v*v*(2-v);
   if(u>0){
-   const {dx,drop}=turn(box,document.documentElement.clientWidth);
+   const {dx,drop}=turning;
    // Split the margin curve at the pen, retaining the flower's exit.
    const a=dx/size,b=drop/size,rest=1-u;
    const curve=[px+a*.78*u,py,px+a*(1.56*rest*u+u*u),py+b*.22*u*u,
@@ -137,7 +174,7 @@ function end(clock=0){
  if(!landing)document.dispatchEvent(new Event('settle'));
 
  slot.append(flower);intro.close();document.body.classList.remove('drawing','landing');
- intro.style.removeProperty('--veil');
+
  document.dispatchEvent(new CustomEvent('resumeBloom',{detail:clock}))
 }
 function begin(){
@@ -145,12 +182,12 @@ function begin(){
  window.scrollTo({top:0,behavior:'instant'});
  document.body.classList.add('drawing');sync();studio.cancel(signatureFrame);
  flower.removeAttribute('style');
- intro.prepend(flower);intro.showModal();start=null;landing=false;layout();
+ intro.prepend(flower);intro.showModal();start=previous=null;landing=false;layout();
  frame=studio.request(paint)
 }
 intro.oncancel=e=>{e.preventDefault();end()};intro.querySelector('button').onclick=()=>end();
 addEventListener('qualitychange',()=>{
- if(intro.open)layout();else resizeBloom();
+ if(!intro.open)resizeBloom();
  scheduleArt()
 });
 addEventListener('resize',()=>{if(intro.open&&(w!==intro.clientWidth||h!==intro.clientHeight))layout()});
