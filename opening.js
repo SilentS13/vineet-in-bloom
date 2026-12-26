@@ -101,8 +101,8 @@ function paint(now){
  ctx.lineJoin=ctx.lineCap='round';
  ctx.lineWidth=weight;
  ctx.strokeStyle=bloomInk();
- // Start bending the petals before the canvas returns to the hero.
- const clock=3120+Math.max(0,ms-4020);
+ // Hold the first flower through landing before the next line is drawn.
+ const clock=1;
  if(!landing){
   const u=clamp(ms/3430);
   const progress=u-Math.sin(2*Math.PI*u)*.62/(2*Math.PI);
