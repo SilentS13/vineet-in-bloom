@@ -69,10 +69,11 @@ function layout(){
  flower.width=Math.round(w*density);flower.height=Math.round(h*density);
  const x=w/2/scale,y=h/2/scale;
  // Only the two tails differ from the first homepage bloom.
- tail=strokes[0].length-2;
+ const openingStroke=pairs[0].a;
+ tail=openingStroke.length-2;
  edges={0:246-x,1:254+y,2:250-x*.6,3:250+y*.33,
         [tail-2]:250+x*.61,[tail-1]:250-y*.19,[tail]:254+x,[tail+1]:246-y};
- const points=strokes[0].map((v,i)=>edges[i]??v);
+ const points=openingStroke.map((v,i)=>edges[i]??v);
  const d='M'+points.slice(0,2).join(' ')+' C'+points.slice(2).join(' ');
  guide=document.createElementNS('http://www.w3.org/2000/svg','path');
  guide.setAttribute('d',d);length=guide.getTotalLength();path=new Path2D(d);
