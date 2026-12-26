@@ -148,10 +148,27 @@ main[tabindex="-1"]:focus,section[tabindex="-1"]:focus{outline:none}
 /* Album liner, spine and the disc beneath the front cover. */
 @media screen{
  html #details[open],html #details[open] .reading{animation:none}
- html #details[open]{background:transparent}
+ html #details[open]{background:transparent;overflow-x:hidden}
  #details:before{display:none}
- .album-paper{position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(ellipse at 10% 40%,color-mix(in srgb,var(--tint) 45%,transparent),transparent 67%),linear-gradient(135deg,#fff6ef,#fae4f2 44%,#d9edff)}
- .night .album-paper{background:radial-gradient(ellipse at 10% 40%,color-mix(in srgb,var(--tint) 20%,transparent),transparent 67%),linear-gradient(145deg,#11121b,#292340,#162441)}
+ .album-paper{position:fixed;inset:0;overflow:hidden;z-index:-1;pointer-events:none;background:#faf5f8}
+ .night .album-paper{background:#171523}
+ .atmosphere{
+  position:absolute;inset:0;overflow:hidden;--base:#fffaf6;--depth:33%;--glow:50%;
+  background-color:var(--base);
+  background-image:radial-gradient(ellipse at var(--x) var(--y),color-mix(in srgb,var(--c) var(--glow),transparent),transparent 70%),
+   linear-gradient(var(--angle),color-mix(in srgb,var(--a) var(--depth),var(--base)),color-mix(in srgb,var(--b) var(--depth),var(--base)) 57%,var(--base))
+ }
+ .night .atmosphere{--base:#101021;--depth:24%;--glow:28%}
+ .atmosphere:before,.atmosphere svg{position:absolute;width:min(72vw,92vh);aspect-ratio:1;left:-14%;top:6%;animation:albumDrift var(--period) ease-in-out infinite alternate}
+ .atmosphere:before{content:'';border-radius:50%;background:radial-gradient(ellipse 49% 39%,var(--c),transparent);opacity:.32;transform-origin:90% 85%}
+ .atmosphere svg{fill:none;stroke:#44335d;stroke-width:.16;opacity:.18;overflow:visible;animation-direction:alternate-reverse}
+ .night .atmosphere svg{stroke:#fff;opacity:.15}
+ .night .atmosphere:before{opacity:.17}
+ @keyframes albumDrift{from{transform:none}to{transform:var(--drift)}}
+ @media(max-width:800px){
+  .atmosphere:before,.atmosphere svg{width:124vw;left:-12vw;top:1vh}
+ }
+ @media(prefers-reduced-motion:reduce){.atmosphere:before,.atmosphere svg{animation:none}}
  #cover{transform-origin:0 0;isolation:isolate;z-index:1;perspective:none;position:sticky}
  #cover:before{content:'';position:absolute;inset:1px;z-index:-1;background:radial-gradient(circle,#fdf7ff 1%,var(--tint) 1.5% 14%,transparent 14.5% 45%,#272039 46%,transparent 46.5%),repeating-radial-gradient(circle,#272339 0 1px,transparent 2px 4px),conic-gradient(#332f43,#9792ac,#201c31,#a592a4,#332f43);clip-path:circle(47%);pointer-events:none}
  #cover .sleeve{transform-origin:left center;backface-visibility:hidden}
