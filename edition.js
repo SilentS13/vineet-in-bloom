@@ -112,7 +112,54 @@ window.addEventListener('beforeprint',()=>document.querySelectorAll('.project[hi
 window.addEventListener('afterprint',()=>document.querySelectorAll('[data-restore]').forEach(el=>{el.hidden=true;delete el.dataset.restore}));
 const originalTitle='Vineet Shinde — A work in becoming';
 let navigating=false;
+// Reuse the original study nodes so deep links and the reader controls stay intact.
+const notes=dialog.querySelector('.reading');
+const sectionHeads=notes.querySelectorAll('h3');
+const imprint=document.createElement('div');
+imprint.className='imprint';
+imprint.innerHTML='<span></span><svg aria-hidden="true" viewBox="0 0 500 480"><path fill="none" stroke="currentColor" stroke-width="5"/></svg>';
+const contents=document.createElement('div');
+contents.className='contents';
+contents.setAttribute('role','group');
+contents.setAttribute('aria-label','Booklet sections');
+const leaves=[
+ ['Story',pick('question'),pick('story'),sectionHeads[1],pick('detail-list')],
+ ['Decisions',sectionHeads[2],pick('tradeoff'),pick('gallery')],
+ ['Credits',sectionHeads[3],pick('detail-tags'),pick('detail-links'),pick('share'),notes.querySelector('.close-bottom')]
+];
+const colophon=document.createElement('div');
+colophon.className='colophon';
+notes.prepend(imprint);
+notes.insertBefore(contents,pick('question'));
+for(const [index,[name,...nodes]] of leaves.entries()){
+ const page=document.createElement('section'),heading=document.createElement('h3');
+ page.className='leaf';heading.tabIndex=-1;
+ heading.id='leaf-'+index;
+ page.setAttribute('aria-labelledby',heading.id);
+ heading.textContent='0'+(index+1)+'  /  '+name;
+ for(const node of nodes){
+  if(node.tagName==='H3')node.setAttribute('aria-level','4')
+ }
+ page.append(heading,...nodes);notes.append(page);
+ const jump=document.createElement('button');
+ jump.textContent=name;
+ jump.setAttribute('aria-controls',heading.id);
+ jump.onclick=()=>{
+  heading.focus({preventScroll:true});
+  dialog.scrollTo({top:dialog.scrollTop+heading.getBoundingClientRect().top-80,behavior:motion.matches?'instant':'smooth'})
+ };
+ contents.append(jump)
+}
+notes.append(colophon);
+function printEdition(id){
+ const index=catalogue.indexOf(id),number=String(index+1).padStart(2,'0');
+ imprint.firstElementChild.textContent='VS  /  '+number+'     ·     Liner notes';
+ const points=strokes[index%strokes.length];
+ imprint.querySelector('path').setAttribute('d','M'+points.slice(0,2).join(' ')+' C'+points.slice(2).join(' '));
+ colophon.textContent='Vineet Shinde   ·   '+number+' / '+catalogue.length;
+}
 function booklet(project){
+ printEdition(project.id);
  sync();
  document.title=project.title+' · Vineet Shinde';
  const route=new URL(project.id+'.html',location.href).pathname;
