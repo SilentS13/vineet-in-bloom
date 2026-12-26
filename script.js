@@ -609,3 +609,42 @@ dialog.addEventListener('touchend',e=>{
  if(Math.abs(dx)>75&&Math.abs(dx)>2*Math.abs(dy)&&!getSelection().toString())document.querySelector(dx<0?'#next':'#previous').click();
  touchStart=null
 },{passive:true});
+
+// Diagnostic only. Measure browser callbacks against a fixed 60 Hz budget.
+if(new URLSearchParams(location.search).get('debug')==='1' && document.querySelector('#opening')){
+ document.addEventListener('DOMContentLoaded',()=>{
+  const opening=document.querySelector('#opening');
+  if(!opening.open&&!location.hash&&!motion.matches)document.querySelector('#replay')?.click();
+  const panel=document.createElement('div');
+  panel.style.cssText='position:fixed;top:max(8px,env(safe-area-inset-top));left:8px;z-index:2147483647;background:#111324eb;color:#fff;padding:9px 12px;border-radius:10px;font:12px/1.5 monospace;white-space:pre;pointer-events:none;text-align:left;letter-spacing:0;text-transform:none';
+  const totals={},budget=1000/60;
+  let last,phase,stamp,count=0,span=0;
+  function fps(n,ms){return ms?Math.round(n*1000/ms):'–'}
+  function row(name){
+   const s=totals[name];
+   return name.padEnd(8)+(s?String(fps(s.n,s.ms)).padStart(3)+' fps  '+s.drops+' missed':'  –');
+  }
+  function sample(t){
+   const host=opening.open?opening:document.body;
+   if(panel.parentNode!==host)host.append(panel);
+   const next=opening.open?(document.body.classList.contains('landing')?'Landing':'Intro'):
+    visible&&!motion.matches&&!dialog.open&&elapsed%6000>=3120?'Flowers':'Page';
+   if(last!==undefined&&t>last){
+    const dt=t-last;
+    for(const key of ['Average',phase]){
+     const s=totals[key]??={n:0,ms:0,drops:0};
+     s.n++;s.ms+=dt;s.drops+=Math.max(0,Math.round(dt/budget)-1);
+    }
+    count++;span+=dt;
+   }
+   if(!stamp||t-stamp>=500){
+    panel.textContent=next+' · '+fps(count,span)+' FPS · '+(count?(span/count).toFixed(1):'–')+' ms\n'+
+     ['Average','Intro','Landing','Flowers'].map(row).join('\n')+'\nEst. missed frames @ 60 Hz';
+    stamp=t;span=count=0;
+   }
+   last=t;phase=next;requestAnimationFrame(sample);
+  }
+  document.addEventListener('visibilitychange',()=>{last=stamp=undefined;count=span=0});
+  requestAnimationFrame(sample);
+ });
+}
