@@ -261,21 +261,32 @@ function penAt(table,progress){
  }
  return (lo+(length-table[lo])/(table[hi]-table[lo]||1))/16
 }
-function partialCurve(point,j,t){
+function partialCurve(point,j,t,path=ctx){
  const u=1-t;
  const a=i=>u*point(i)+t*point(i+2);
  const b=i=>u*a(i)+t*a(i+2);
  const x=u*b(j)+t*b(j+2),y=u*b(j+1)+t*b(j+3);
- ctx.bezierCurveTo(a(j),a(j+1),b(j),b(j+1),x,y);
+ path.bezierCurveTo(a(j),a(j+1),b(j),b(j+1),x,y);
  return {x,y}
 }
 const pairs=strokes.map((a,i)=>({a,b:strokes[(i+1)%strokes.length],arc:arcTable(a,24,a.length-8)}));
 const ease=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
+// Keep a checkpoint every eight cubics. Finish the moving tip exactly.
+const prefixes=strokes.map(points=>{
+ const checkpoints=[],path=new Path2D();
+ path.moveTo(points[0],points[1]);
+ for(let j=2;j<points.length-8;j+=6){
+  path.bezierCurveTo(...points.slice(j,j+6));
+  if((j-20)%48===0)checkpoints.push(new Path2D(path))
+ }
+ return checkpoints
+});
 let thin=false;
+flower.style.willChange='transform';
 function resizeBloom(width=slot.clientWidth){
  if(document.body.classList.contains("drawing")||width<=0)return;
  thin=width<320;
- const pixels=Math.min(1100,Math.ceil(width*Math.max(1.35,studio.density(width,width))));
+ const pixels=Math.min(1100,Math.ceil(width*Math.min(1.75,studio.density(width,width))));
  if(flower.width!==pixels||flower.height!==pixels)flower.width=flower.height=pixels;
  bloom(elapsed/1000)
 }
@@ -345,7 +356,7 @@ const sway=(()=>{
  document.addEventListener('settle',reset);
  return {x,y,press,tick,reset,get active(){return active}}
 })();
-function traceBloom(seconds,travel=1,edges=[],tailPath=null){
+function traceBloom(seconds,tailPath){
  const phase=seconds/6;
  const i=Math.floor(phase)%pairs.length,{a,b}=pairs[i];
  const t=Math.max(0,(phase%1-.52)/.48);
@@ -368,22 +379,24 @@ function traceBloom(seconds,travel=1,edges=[],tailPath=null){
    const shift=j%2?dy+depth*(8+(172-v)*.042):dx+depth*(250-v)*.042;
    return v+weight*shift
   }
-  return travel===1||edges[j]===undefined?v:edges[j]+(v-edges[j])*travel
+  return v
  };
- ctx.beginPath();ctx.moveTo(coord(0),coord(1));
- const curve=j=>ctx.bezierCurveTo(coord(j),coord(j+1),coord(j+2),coord(j+3),coord(j+4),coord(j+5));
- for(let j=2;j<26;j+=6)curve(j);
- if(t>0){
-  const pen=penAt(pairs[(i+Number(next))%pairs.length].arc,reveal);
-  const end=24+6*Math.floor(pen);
-  for(let j=26;j<end;j+=6)curve(j);
-  if(end<jEnd)partialCurve(coord,end,pen%1);
-  ctx.moveTo(coord(jEnd),coord(jEnd+1))
- }else{
-  for(let j=26;j<jEnd;j+=6)curve(j)
+ const index=(i+Number(next))%pairs.length;
+ const pen=t>0?penAt(pairs[index].arc,reveal):(jEnd-24)/6;
+ const end=24+6*Math.floor(pen);
+ // Reuse the original stem only when both endpoints are stationary.
+ const fixed=!dx&&!dy&&!depth&&mix===Number(next);
+ const block=fixed?Math.floor(pen/8):0;
+ const path=fixed?new Path2D(prefixes[index][block]):ctx;
+ if(!fixed){ctx.beginPath();ctx.moveTo(coord(0),coord(1))}
+ for(let j=fixed?26+block*48:2;j<end;j+=6){
+  path.bezierCurveTo(coord(j),coord(j+1),coord(j+2),coord(j+3),coord(j+4),coord(j+5))
  }
- curve(jEnd+2);
- ctx.stroke()
+ if(end<jEnd)partialCurve(coord,end,pen%1,path);
+ if(t>0)path.moveTo(coord(jEnd),coord(jEnd+1));
+ const j=jEnd+2;
+ path.bezierCurveTo(coord(j),coord(j+1),coord(j+2),coord(j+3),coord(j+4),coord(j+5));
+ if(fixed)ctx.stroke(path);else ctx.stroke();
  if(tailPath){
   const j=a.length-8;
   tailPath.moveTo(coord(j),coord(j+1));
@@ -397,7 +410,7 @@ function bloom(seconds){
  const label=document.querySelector("#botany"),n=Math.floor(seconds/6+.2784)%8,name=specimens[n].name;if(label.dataset.name!==name){label.dataset.name=name;label.textContent="0"+(n+1)+" / "+name+"　↻"}
  ctx.clearRect(0,0,500,500);ctx.lineWidth=thin?2.15:1.55;ctx.lineJoin='round';
  const tail=pearlTail?new Path2D():null;
- traceBloom(seconds,1,[],tail);
+ traceBloom(seconds,tail);
  if(tail){
   ctx.save();pearl(pearlTail.x,pearlTail.y,pearlTail.size);ctx.stroke(tail);ctx.restore()
  }
@@ -616,7 +629,7 @@ if(new URLSearchParams(location.search).get('debug')==='1' && document.querySele
   const opening=document.querySelector('#opening');
   if(!opening.open&&!location.hash&&!motion.matches)document.querySelector('#replay')?.click();
   const panel=document.createElement('div');
-  panel.style.cssText='position:fixed;top:max(8px,env(safe-area-inset-top));left:8px;z-index:2147483647;background:#111324eb;color:#fff;padding:9px 12px;border-radius:10px;font:12px/1.5 monospace;white-space:pre;pointer-events:none;text-align:left;letter-spacing:0;text-transform:none';
+  panel.style.cssText='position:fixed;top:max(8px,env(safe-area-inset-top));left:8px;z-index:2147483647;background:#111324eb;color:#fff;padding:9px 12px;border-radius:10px;font:12px/1.5 monospace;white-space:pre;pointer-events:none;contain:layout paint;transform:translateZ(0);text-align:left;letter-spacing:0;text-transform:none';
   const totals={},budget=1000/60;
   let last,phase,stamp,count=0,span=0;
   function fps(n,ms){return ms?Math.round(n*1000/ms):'–'}
