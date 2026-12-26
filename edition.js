@@ -12,13 +12,77 @@ slot.onclick=()=>{
  fastBloom=!paused;
  elapsed=paused?target:Math.max(elapsed,target-2880);bloom(elapsed/1000);sync()
 };
-function changeMode(shelf){
- grid.classList.toggle('shelf',shelf);
- for(const id of ['left','right'])pick(id).hidden=!shelf;
- pick('grid').setAttribute('aria-pressed',!shelf);pick('shelf').setAttribute('aria-pressed',shelf);
- grid.scrollLeft=0;scheduleArt()
+const tracks=document.createElement('button');
+tracks.id='tracks';tracks.textContent='Tracklist';
+tracks.setAttribute('aria-pressed','false');
+pick('shelf').after(tracks);
+const modes=tracks.parentElement;
+modes.setAttribute('role','group');
+modes.setAttribute('aria-label','Project view');
+const catalogue=Object.keys(editions);
+for(const button of grid.querySelectorAll('.project-open')){
+ const id=button.dataset.project;
+ button.dataset.track=String(catalogue.indexOf(id)+1).padStart(2,'0');
+ const kind=document.createElement('span');
+ kind.className='track-kind';kind.textContent=editions[id][1];
+ button.append(kind)
 }
-pick('grid').onclick=()=>changeMode(false);pick('shelf').onclick=()=>changeMode(true);
+// Read the current on-screen positions before cancelling an interrupted move.
+const moves=new Set();
+function stopMoves(){
+ for(const animation of moves)animation.cancel();
+ moves.clear()
+}
+function glide(element,frames,duration,delay=0){
+ const animation=element.animate(frames,{duration,delay,fill:'backwards',easing:'cubic-bezier(.22,.72,.18,1)'});
+ moves.add(animation);
+ animation.onfinish=()=>moves.delete(animation)
+}
+function changeMode(mode){
+ if(pick(mode).getAttribute('aria-pressed')==='true')return;
+ const animate=!paused&&!!grid.animate;
+ const covers=animate?[...grid.querySelectorAll('.project:not([hidden]) .jacket')]:[];
+ const measure=()=>{
+  const clip=grid.getBoundingClientRect();
+  return covers.map(el=>{
+   const r=el.getBoundingClientRect();
+   return r.width&&r.top<innerHeight&&r.bottom>0&&r.left<clip.right&&r.right>clip.left?r:null
+  })
+ };
+ const before=measure();
+ stopMoves();
+ grid.classList.toggle('shelf',mode==='shelf');
+ grid.classList.toggle('tracks',mode==='tracks');
+ for(const id of ['left','right'])pick(id).hidden=mode!=='shelf';
+ for(const id of ['grid','shelf','tracks'])pick(id).setAttribute('aria-pressed',String(id===mode));
+ grid.scrollLeft=0;scheduleArt();
+ if(!animate)return;
+ const after=measure();
+ const compact=matchMedia('(max-width:720px)').matches;
+ const duration=compact?390:480;
+ let order=0;
+ covers.forEach((el,i)=>{
+  const to=after[i],from=before[i];
+  if(!to)return;
+  const delay=Math.min(order++,4)*18;
+  if(from){
+   const dx=from.left-to.left,dy=from.top-to.top;
+   const start='translate('+dx+'px,'+dy+'px) scale('+(from.width/to.width)+')';
+   glide(el,[{transform:start},{transform:'none'}],duration,delay)
+  }else{
+   glide(el,[{opacity:0,transform:'translateY(14px)'},{opacity:1,transform:'none'}],300,delay+90)
+  }
+  const button=el.parentElement;
+  for(const text of button.querySelectorAll(mode==='tracks'?'h3,.track-kind':'h3,p')){
+   glide(text,[{opacity:0,transform:'translateY(7px)'},{opacity:1,transform:'none'}],240,delay+duration*.36)
+  }
+ })
+}
+window.addEventListener('motionchange',stopMoves);
+window.addEventListener('resize',stopMoves);
+grid.addEventListener('click',stopMoves,true);
+for(const filter of filters)filter.addEventListener('click',stopMoves,true);
+for(const id of ['grid','shelf','tracks'])pick(id).onclick=()=>changeMode(id);
 for(const [key,dir] of [['left',-1],['right',1]])pick(key).onclick=()=>{
  const width=grid.querySelector('.project:not([hidden])').offsetWidth;
  grid.scrollBy({left:dir*(width+32),behavior:paused?'instant':'smooth'})
