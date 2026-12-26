@@ -56,10 +56,10 @@ html:has(dialog[open]){overflow:hidden}
 @media(max-width:800px){#cover .dashboard-art,#cover .visual-terminal{transform:scale(.8) rotate(-4deg);align-self:center}#cover .project-art{min-height:200px}}
 .header{background:#fff9fce6}.night .header{background:#171524ed}
 #opening,.night #opening{background:transparent;transition:none}
-#opening:before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at 8% 90%,#ffd7cf,transparent 55%),linear-gradient(135deg,#fff8f5,#f5e5fa,#c6e5ff);opacity:var(--veil,1)}
+#opening:before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at 8% 90%,#ffd7cf,transparent 55%),linear-gradient(135deg,#fff8f5,#f5e5fa,#c6e5ff);opacity:1}
 .night #opening:before{background:radial-gradient(ellipse at 15% 90%,#3d233f,transparent 55%),linear-gradient(135deg,#111321,#292340,#162441)}
 #opening #flower{position:absolute;inset:0;width:100%;height:100%;transition:none;pointer-events:none;mask-image:none}
-#skip{opacity:var(--veil,1)}
+#skip{opacity:1}
 body:not(.drawing) .hero-visual,body:not(.drawing) .hero-copy{animation:none}
 #flower-slot{width:100%;aspect-ratio:1}
 .drawing.landing #flower{transition:none}
@@ -76,3 +76,6 @@ body:not(.drawing) .hero-visual,body:not(.drawing) .hero-copy{animation:none}
 #details .close{top:14px}
 @media(max-width:380px){.pager{gap:3px}.pager button{padding:9px}}
 #cover{min-width:0}#cover .project-art{width:100%;max-width:100%}@media(max-width:380px){#cover .project-art{min-height:170px}}
+
+@keyframes liftVeil{from{opacity:1}to{opacity:0}}
+.landing #opening[open]::before,.landing #skip{animation:liftVeil 1320ms 70ms cubic-bezier(.645,.045,.355,1) both}

@@ -34,12 +34,9 @@ function pearl(x,y,size){
  for(const [at,color] of pearlStops)glow.addColorStop(at,color);
  ctx.strokeStyle=glow;ctx.globalAlpha=.72;ctx.lineWidth*=1.38
 }
-function bloomInk(){
- if(!document.documentElement.classList.contains('night'))return ink;
- const moon=ctx.createLinearGradient(40,310,440,70);
- ['#edbadc','#ddbbf7','#c3cbfb','#ddb7fc'].forEach((c,i)=>moon.addColorStop(i/3,c));
- return moon
-}
+const moon=ctx.createLinearGradient(40,310,440,70);
+['#edbadc','#ddbbf7','#c3cbfb','#ddb7fc'].forEach((c,i)=>moon.addColorStop(i/3,c));
+function bloomInk(){return document.documentElement.classList.contains('night')?moon:ink}
 ctx.strokeStyle=ink;ctx.lineWidth=1.65;ctx.lineCap='round';
 // Each specimen is one continuous cubic stroke. Keep the two thread
 // tangents independent of the number of curves inside the flower.
@@ -240,66 +237,61 @@ function specimenPath({stem,crown,out,groups}){
  return [...base,...aligned.flatMap(s=>s.slice(2)),...parse(out)]
 }
 const strokes=specimens.map(specimenPath);
-// Match consecutive crown curves in drawing order. A repeated endpoint lets
-// a petal unfold in place without pulling an unrelated petal across the stem.
-function pairCrowns(a,b){
- const n=73,cost=new Float64Array(n*n).fill(Infinity),step=new Uint8Array(n*n);
- cost[0]=0;
- for(let i=0;i<n;i++)for(let k=0;k<n;k++){
-  const h=i*n+k,x=24+i*6,y=24+k*6;
-  if(!h)continue;
-  const d=Math.hypot(a[x]-b[y],a[x+1]-b[y+1]);
-  const forward=i?cost[h-n]+16:Infinity,back=k?cost[h-1]+16:Infinity;
-  const both=i&&k?cost[h-n-1]+.65*Math.hypot(a[x]-a[x-6]-b[y]+b[y-6],a[x+1]-a[x-5]-b[y+1]+b[y-5]):Infinity;
-  const best=Math.min(both,forward,back);
-  cost[h]=best+d;step[h]=best===both?3:best===forward?1:2
- }
- const left=[],right=[];
- function add(list,path,index,move){
-  const j=24+6*index;
-  list.push(move?path.slice(j-4,j+2):Array(3).fill(path.slice(j,j+2)).flat())
- }
- for(let i=72,k=72;i||k;){
-  const op=step[i*n+k];
-  add(left,a,i,op&1);add(right,b,k,op&2);
-  if(op&1)i--;if(op&2)k--
- }
- const join=(s,list)=>[...s.slice(0,26),...list.reverse().flat(),...s.slice(-6)];
- return preparePair(join(a,left),join(b,right))
-}
-const pairs=strokes.map((s,i)=>pairCrowns(s,strokes[(i+1)%strokes.length]));
-// Round bends introduced by matching and stagger the opening of new loops.
-// Both corrections vanish at rest. Leave the intro tails and scroll join fixed.
-function preparePair(a,b){
- const bend=new Float64Array(a.length),lag=new Float64Array(a.length);
- const still=(s,j)=>s[j]===s[j-6]&&s[j+1]===s[j-5];
- for(let j=30;j<a.length-6;j+=6){
-  const delay=(Number(still(a,j))-Number(still(b,j)))*.48;
-  for(let k=j-4;k<=j+1;k++)lag[k]=delay
- }
- const raw=lag.slice();
- for(let j=24;j<a.length-10;j++){
-  let local=0,shift=0;
-  for(let k=-5;k<=5;k++){
-   const w=(6-Math.abs(k))/36,p=j+k*2;
-   local+=w*(a[p]+b[p])/2;shift+=w*raw[p]
+// Cache arc distances once. Stop on an exact cubic, even when the stem
+// bends under the pointer, instead of dashing the full path every frame.
+function arcTable(points,first,last){
+ const lengths=[0];
+ let x=points[first],y=points[first+1],sum=0;
+ for(let j=first;j<last;j+=6){
+  for(let k=1;k<=16;k++){
+   const t=k/16,u=1-t;
+   const sample=i=>u*u*u*points[i]+3*u*u*t*points[i+2]+3*u*t*t*points[i+4]+t*t*t*points[i+6];
+   const a=sample(j),b=sample(j+1);
+   sum+=Math.hypot(a-x,b-y);lengths.push(sum);x=a;y=b
   }
-  bend[j]=local-(a[j]+b[j])/2;
-  lag[j]=shift
  }
- return {a,b,bend,lag}
+ return lengths
 }
+function penAt(table,progress){
+ const length=table.at(-1)*progress;
+ let lo=0,hi=table.length-1;
+ while(hi-lo>1){
+  const mid=(hi+lo)>>1;
+  if(table[mid]<length)lo=mid;else hi=mid
+ }
+ return (lo+(length-table[lo])/(table[hi]-table[lo]||1))/16
+}
+function partialCurve(point,j,t,path=ctx){
+ const u=1-t;
+ const a=i=>u*point(i)+t*point(i+2);
+ const b=i=>u*a(i)+t*a(i+2);
+ const x=u*b(j)+t*b(j+2),y=u*b(j+1)+t*b(j+3);
+ path.bezierCurveTo(a(j),a(j+1),b(j),b(j+1),x,y);
+ return {x,y}
+}
+const pairs=strokes.map((a,i)=>({a,b:strokes[(i+1)%strokes.length],arc:arcTable(a,24,a.length-8)}));
 const ease=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
+// Keep a checkpoint every eight cubics. Finish the moving tip exactly.
+const prefixes=strokes.map(points=>{
+ const checkpoints=[],path=new Path2D();
+ path.moveTo(points[0],points[1]);
+ for(let j=2;j<points.length-8;j+=6){
+  path.bezierCurveTo(...points.slice(j,j+6));
+  if((j-20)%48===0)checkpoints.push(new Path2D(path))
+ }
+ return checkpoints
+});
 let thin=false;
+flower.style.willChange='transform';
 function resizeBloom(width=slot.clientWidth){
  if(document.body.classList.contains("drawing")||width<=0)return;
  thin=width<320;
- const pixels=Math.min(1100,Math.ceil(width*Math.max(1.35,studio.density(width,width))));
+ const pixels=Math.min(1100,Math.ceil(width*Math.min(1.75,studio.density(width,width))));
  if(flower.width!==pixels||flower.height!==pixels)flower.width=flower.height=pixels;
  bloom(elapsed/1000)
 }
 new ResizeObserver(([e])=>resizeBloom(e.contentRect.width)).observe(slot);
-// The blossom bends around its stem. Use the same clock as the morph so
+// The blossom bends around its stem. Use the same clock as the redraw so
 // touching a resting flower never restarts the six-second cycle.
 const sway=(()=>{
  const axis=()=>({value:0,speed:0,goal:0});
@@ -364,25 +356,47 @@ const sway=(()=>{
  document.addEventListener('settle',reset);
  return {x,y,press,tick,reset,get active(){return active}}
 })();
-function traceBloom(seconds,travel=1,edges=[],tailPath=null){
+function traceBloom(seconds,tailPath){
  const phase=seconds/6;
- const i=Math.floor(phase)%strokes.length,{a,b,bend,lag}=pairs[i];
- const t=ease((phase%1-.52)/.48);
- const wave=t*(1-t);
+ const i=Math.floor(phase)%pairs.length,{a,b}=pairs[i];
+ const t=Math.max(0,(phase%1-.52)/.48);
+ const next=t>=.42,stroke=next?b:a;
+ const reveal=next?ease((t-.42)/.58):1-ease(t/.42);
+ const mix=ease((t-.18)/.48);
+ const jEnd=a.length-8;
  const dx=sway.x.value,dy=sway.y.value,depth=sway.press.value;
  const coord=j=>{
-  const v=a[j]+(b[j]-a[j])*(t-wave*lag[j])+1.5*wave*bend[j];
+  let v=stroke[j];
+  if(j<26||j>=jEnd+2)v=a[j]+(b[j]-a[j])*mix;
+  else v+=(a[24+j%2]+(b[24+j%2]-a[24+j%2])*mix-stroke[24+j%2]);
+  if(j===jEnd||j===jEnd+1){
+   const base=24+j%2;
+   v-= (stroke[j]-stroke[base])*(1-ease((reveal-.86)/.14))
+  }
   if((dx||dy||depth)&&j>=4&&j<a.length-4){
    // Pin both ends and their tangents. The leaf moves less than the crown.
    const weight=j<24?ease((Math.floor(j/2)-1)/11):j>=a.length-6 ? .55 : 1;
    const shift=j%2?dy+depth*(8+(172-v)*.042):dx+depth*(250-v)*.042;
    return v+weight*shift
   }
-  return travel===1||edges[j]===undefined?v:edges[j]+(v-edges[j])*travel
+  return v
  };
- ctx.beginPath();ctx.moveTo(coord(0),coord(1));
- for(let j=2;j<a.length;j+=6)ctx.bezierCurveTo(coord(j),coord(j+1),coord(j+2),coord(j+3),coord(j+4),coord(j+5));
- ctx.stroke()
+ const index=(i+Number(next))%pairs.length;
+ const pen=t>0?penAt(pairs[index].arc,reveal):(jEnd-24)/6;
+ const end=24+6*Math.floor(pen);
+ // Reuse the original stem only when both endpoints are stationary.
+ const fixed=!dx&&!dy&&!depth&&mix===Number(next);
+ const block=fixed?Math.floor(pen/8):0;
+ const path=fixed?new Path2D(prefixes[index][block]):ctx;
+ if(!fixed){ctx.beginPath();ctx.moveTo(coord(0),coord(1))}
+ for(let j=fixed?26+block*48:2;j<end;j+=6){
+  path.bezierCurveTo(coord(j),coord(j+1),coord(j+2),coord(j+3),coord(j+4),coord(j+5))
+ }
+ if(end<jEnd)partialCurve(coord,end,pen%1,path);
+ if(t>0)path.moveTo(coord(jEnd),coord(jEnd+1));
+ const j=jEnd+2;
+ path.bezierCurveTo(coord(j),coord(j+1),coord(j+2),coord(j+3),coord(j+4),coord(j+5));
+ if(fixed)ctx.stroke(path);else ctx.stroke();
  if(tailPath){
   const j=a.length-8;
   tailPath.moveTo(coord(j),coord(j+1));
@@ -393,10 +407,10 @@ function bloom(seconds){
  if(document.body.classList.contains("drawing"))return;
  const ratio=flower.width/500;ctx.setTransform(ratio,0,0,ratio,0,0);
  ctx.lineCap='round';ctx.strokeStyle=bloomInk();
- const label=document.querySelector("#botany"),n=Math.floor(seconds/6+.24)%8,name=specimens[n].name;if(label.dataset.name!==name){label.dataset.name=name;label.textContent="0"+(n+1)+" / "+name+"　↻"}
+ const label=document.querySelector("#botany"),n=Math.floor(seconds/6+.2784)%8,name=specimens[n].name;if(label.dataset.name!==name){label.dataset.name=name;label.textContent="0"+(n+1)+" / "+name+"　↻"}
  ctx.clearRect(0,0,500,500);ctx.lineWidth=thin?2.15:1.55;ctx.lineJoin='round';
  const tail=pearlTail?new Path2D():null;
- traceBloom(seconds,1,[],tail);
+ traceBloom(seconds,tail);
  if(tail){
   ctx.save();pearl(pearlTail.x,pearlTail.y,pearlTail.size);ctx.stroke(tail);ctx.restore()
  }
@@ -408,7 +422,10 @@ document.addEventListener('resumeBloom',e=>{elapsed=e.detail;resizeBloom();sync(
 function draw(now){
  if(document.body.classList.contains("drawing")||motion.matches||dialog.open||!visible)return;
  const previous=elapsed;
- elapsed+=Math.max(0,now-start)*(fastBloom?2:1);start=now;
+ // Count the scheduled idle hold, but never skip petals after a stall.
+ const hold=Math.max(0,3120-previous%6000);
+ const delta=Math.max(0,now-start);
+ elapsed+=Math.min(delta,hold+50)*(fastBloom?2:1);start=now;
  if(previous%6000>elapsed%6000)fastBloom=false;
  const phase=elapsed%6000;
  if(sway.tick(now)||phase>=3120||previous%6000>phase)bloom(elapsed/1000);

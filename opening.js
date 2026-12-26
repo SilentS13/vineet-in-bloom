@@ -60,101 +60,140 @@ let paused=preference.matches;
 window.motionPolicy={get matches(){return paused},addEventListener:(type,fn)=>window.addEventListener('motionchange',fn)};
 (()=>{
 const intro=document.querySelector('#opening');
-const clamp=n=>Math.min(1,Math.max(0,n));
-const soften=n=>n*n*n*(10+n*(-15+6*n));
-let frame,start,w,h,density,scale,edges,path,length,landing,destination,guide,tail;
-function layout(){
- w=intro.clientWidth;h=intro.clientHeight;density=studio.density(w,h);destination=null;
- scale=Math.min(w*.82,h*.64)/500;
- flower.width=Math.round(w*density);flower.height=Math.round(h*density);
+const drawMs=3430,landMs=1610,exitMs=540;
+const ease='cubic-bezier(.65,0,.35,1)';
+let animations=[],landing=false,stage,clock,move,resizeJob,placement;
+const svgNS='http://www.w3.org/2000/svg';
+function element(tag,attrs,parent){
+ const el=document.createElementNS(svgNS,tag);
+ for(const [key,value] of Object.entries(attrs))el.setAttribute(key,value);
+ parent.append(el);return el
+}
+function animate(target,frames,duration,delay=0,easing='linear'){
+ const animation=target.animate(frames,{duration,delay,easing,fill:'both'});
+ animations.push(animation);
+ return animation
+}
+function clear(){
+ for(const a of animations){a.onfinish=null;a.cancel()}
+ animations=[];stage?.remove()
+}
+function place(x,y,size){
+ return 'translate3d('+(x-size/2)+'px,'+(y-size/2)+'px,0) scale('+size/500+')'
+}
+function layout(at=0){
+ clear();
+ const w=intro.clientWidth,h=intro.clientHeight;
+ const size=Math.min(w*.82,h*.64),scale=size/500;
+ const box=slot.getBoundingClientRect(),finalScale=box.width/500;
+ placement=[w,h,box.left,box.top,box.width];
+ const {dx,drop}=turn(box,document.documentElement.clientWidth);
+ const a=pairs[0].a,n=a.length;
  const x=w/2/scale,y=h/2/scale;
- // Only the two tails differ from the first homepage bloom.
- tail=strokes[0].length-2;
- edges={0:246-x,1:254+y,2:250-x*.6,3:250+y*.33,
-        [tail-2]:250+x*.61,[tail-1]:250-y*.19,[tail]:254+x,[tail+1]:246-y};
- const points=strokes[0].map((v,i)=>edges[i]??v);
- const d='M'+points.slice(0,2).join(' ')+' C'+points.slice(2).join(' ');
- guide=document.createElementNS('http://www.w3.org/2000/svg','path');
- guide.setAttribute('d',d);length=guide.getTotalLength();path=new Path2D(d);
-}
-function paint(now){
- start??=now;
- const ms=now-start;
- const travel=soften(clamp((ms-3430)/1610));
- if(ms>=3430&&!landing){
-  landing=true;document.body.classList.add('landing');
-  document.dispatchEvent(new Event('settle'));
- }
- // Do not read the landing rectangle until it exists. Even a zero blend
- // with an undefined dimension would invalidate the entire canvas transform.
- let size=scale,cx=w/2,cy=h/2,weight=1.55/scale,box;
- if(landing){
-  box=destination??=slot.getBoundingClientRect();
-  size+=(box.width/500-scale)*travel;
-  cx+=(box.left+box.width/2-cx)*travel;
-  cy+=(box.top+box.height/2-cy)*travel;
-  weight+=((box.width<320?2.15:1.55)-weight)*travel;
- }
- ctx.resetTransform();ctx.clearRect(0,0,flower.width,flower.height);
- ctx.setTransform(density*size,0,0,density*size,density*(cx-250*size),density*(cy-250*size));
- ctx.lineJoin=ctx.lineCap='round';
- ctx.lineWidth=weight;
- ctx.strokeStyle=bloomInk();
- // Start bending the petals before the canvas returns to the hero.
- const clock=3120+Math.max(0,ms-4020);
- if(!landing){
-  const u=clamp(ms/3430);
-  const progress=u-Math.sin(2*Math.PI*u)*.62/(2*Math.PI);
-  ctx.setLineDash([Math.max(.01,length*progress),length+2]);ctx.stroke(path);
-  const tip=guide.getPointAtLength(length*progress);
-  ctx.save();pearl(tip.x,tip.y,size);
-  const trail=Math.min(pearlRadius*1.5/size,length*progress);
-  ctx.setLineDash([Math.max(.01,trail),length+100]);ctx.lineDashOffset=trail-length*progress;ctx.stroke(path);ctx.restore()
- }else{
-  intro.style.setProperty('--veil',1-soften(clamp((ms-3500)/1320)));
-  const tailPath=new Path2D();
-  ctx.setLineDash([]);traceBloom(clock/1000,travel,edges,tailPath);
-  let px=500+(edges[tail]-500)*(1-travel),py=260+(edges[tail+1]-260)*(1-travel);
-  // Draw past the bloom along exactly the same cubic used by the scroll path.
-  const v=clamp((ms-4500)/540),u=v*v*(2-v);
-  if(u>0){
-   const {dx,drop}=turn(box,document.documentElement.clientWidth);
-   // Split the margin curve at the pen, retaining the flower's exit.
-   const a=dx/size,b=drop/size,rest=1-u;
-   const curve=[px+a*.78*u,py,px+a*(1.56*rest*u+u*u),py+b*.22*u*u,
-    px+a*(2.34*rest*rest*u+3*rest*u*u+u*u*u),py+b*(.66*rest*u*u+u*u*u)];
-   ctx.beginPath();ctx.moveTo(px,py);ctx.bezierCurveTo(...curve);ctx.stroke();
-   tailPath.bezierCurveTo(...curve);px=curve[4];py=curve[5]
+ const left='M'+[246-x,254+y]+' C'+[250-x*.6,250+y*.33,...a.slice(4,8)];
+ const right='M'+a.slice(-8,-6)+' C'+[...a.slice(-6,-4),250+x*.61,250-y*.19,254+x,246-y];
+ const homeLeft='M'+a.slice(0,2)+' C'+a.slice(2,8);
+ const homeRight='M'+a.slice(-8,-6)+' C'+a.slice(-6);
+ const middle='M'+a.slice(6,8)+' C'+a.slice(8,n-6);
+ const turnPath='M500 260 c'+[dx*.78/finalScale,0,dx/finalScale,drop*.22/finalScale,dx/finalScale,drop/finalScale];
+ stage=document.createElement('div');
+ stage.style.cssText='position:absolute;inset:0 auto auto 0;width:500px;height:500px;transform-origin:0 0;pointer-events:none;will-change:transform';
+ intro.prepend(stage);
+ const night=document.documentElement.classList.contains('night');
+ const colors=night?['#edbadc','#ddbbf7','#c3cbfb','#ddb7fc']:['#bc537a','#ae529d','#7255af','#457bc1'];
+ // Each SVG has its own paint bounds. Moving the parent does not rebuild the petals.
+ const paths=[left,middle,right,turnPath].map((d,i)=>{
+  const svg=element('svg',{width:500,height:500,style:'position:absolute;inset:0;overflow:visible'},stage);
+  const gradient=element('linearGradient',{id:'bloomInk'+i,gradientUnits:'userSpaceOnUse',x1:night?40:90,y1:night?310:380,x2:night?440:400,y2:night?70:40},element('defs',{},svg));
+  colors.forEach((color,k)=>element('stop',{offset:k/3,'stop-color':color},gradient));
+  return element('path',{d,fill:'none',stroke:'url(#bloomInk'+i+')','stroke-width':box.width<320?2.15:1.55,'stroke-linecap':'round','stroke-linejoin':'round'},svg)
+ });
+ const lengths=paths.map(p=>p.getTotalLength()),total=lengths[0]+lengths[1]+lengths[2];
+ // One pen crosses the three paths at the same speed, with a soft lead-in.
+ const samples=Array.from({length:61},(_,i)=>{
+  const u=i/60;
+  return total*(u-.62*Math.sin(2*Math.PI*u)/(2*Math.PI))
+ });
+ let offset=0;
+ for(let i=0;i<3;i++){
+  const path=paths[i],len=lengths[i];
+  const frames=samples.map(dist=>{
+   const pos=dist-offset;
+   return {strokeDashoffset:(len-Math.min(len,Math.max(0,pos)))+'px',opacity:pos<=0?0:1}
+  });
+  path.style.strokeDasharray=len+'px '+(total+500)+'px';
+  animate(path,frames,drawMs);
+  // A short pastel trail follows the same distance across every seam.
+  for(const [span,color,opacity] of [[64,'#a6ceed',.44],[34,'#e5acda',.55],[12,'#ffd1ac',.75]]){
+   const l=span/scale;
+   const light=element('path',{d:path.getAttribute('d'),stroke:color,fill:'none','stroke-width':2.1,'stroke-linecap':'round','stroke-dasharray':l+' '+(total*3)},path.parentNode);
+   animate(light,samples.map(dist=>({strokeDashoffset:(l+offset-dist)+'px',opacity:dist>total-1?0:opacity})),drawMs)
   }
-  ctx.save();pearl(px,py,size);ctx.stroke(tailPath);ctx.restore()
+  offset+=len
  }
- if(travel===1)return end(clock);
- frame=studio.request(paint)
+ // Only the two edge cubics change geometry. Remove the draw masks before
+ // the exit changes length, so they cannot truncate the landing path.
+ for(const [index,d] of [[0,homeLeft],[2,homeRight]]){
+  const path=paths[index];
+  animate(path,[path.getAttribute('d'),d].map(v=>({d:'path("'+v+'")'})),landMs,drawMs,ease)
+ }
+ const corner=paths[3],len=lengths[3];
+ corner.style.strokeDasharray=len+' '+(len+2);
+ // Keep the corner attached to the moving tip as it reaches the gutter.
+ const endX=254+x-500,endY=246-y-260;
+ animate(corner,[{transform:'translate('+endX+'px,'+endY+'px)'},{transform:'translate(0px,0px)'}],landMs,drawMs,ease);
+ animate(corner,[{strokeDashoffset:len+'px',opacity:0},{strokeDashoffset:(len*.995)+'px',opacity:1,offset:.05},{strokeDashoffset:'0px',opacity:1}],exitMs,drawMs+landMs-exitMs,'ease-in');
+ const light=element('path',{d:turnPath,fill:'none',stroke:'#ffcfaa','stroke-width':2.1,'stroke-linecap':'round','stroke-dasharray':'42 '+(len+100)},corner.parentNode);
+ animate(light,[{transform:'translate('+endX+'px,'+endY+'px)'},{transform:'translate(0px,0px)'}],landMs,drawMs,ease);
+ animate(light,[{strokeDashoffset:'42px',opacity:0},{strokeDashoffset:42-len+'px',opacity:.72}],exitMs,drawMs+landMs-exitMs,'ease-in');
+ move=animate(stage,[place(w/2,h/2,size),place(box.left+box.width/2,box.top+box.height/2,box.width)].map(transform=>({transform})),landMs,drawMs,ease);
+ clock=animate(stage,[{opacity:1},{opacity:1}],drawMs);
+ clock.onfinish=()=>{
+  if(!intro.open)return;
+  for(const p of paths.slice(0,3))p.style.strokeDasharray='none';
+  if(!landing){
+   landing=true;document.body.classList.add('landing');
+   document.dispatchEvent(new Event('settle'))
+  }
+ };
+ move.onfinish=()=>end(1);
+ if(at)for(const animation of animations)animation.currentTime=at
 }
-function end(clock=0){
- studio.cancel(frame);
+function end(clockValue=0){
+ if(!intro.open)return;
+ studio.cancel(resizeJob);clear();
  if(!landing)document.dispatchEvent(new Event('settle'));
-
- slot.append(flower);intro.close();document.body.classList.remove('drawing','landing');
- intro.style.removeProperty('--veil');
- document.dispatchEvent(new CustomEvent('resumeBloom',{detail:clock}))
+ flower.style.removeProperty('visibility');
+ intro.close();document.body.classList.remove('drawing','landing');
+ document.dispatchEvent(new CustomEvent('resumeBloom',{detail:clockValue}))
 }
 function begin(){
  if(motion.matches||intro.open)return;
  window.scrollTo({top:0,behavior:'instant'});
  document.body.classList.add('drawing');sync();studio.cancel(signatureFrame);
- flower.removeAttribute('style');
- intro.prepend(flower);intro.showModal();start=null;landing=false;layout();
- frame=studio.request(paint)
+ flower.style.visibility='hidden';intro.showModal();landing=false;layout()
 }
 intro.oncancel=e=>{e.preventDefault();end()};intro.querySelector('button').onclick=()=>end();
-addEventListener('qualitychange',()=>{
- if(intro.open)layout();else resizeBloom();
- scheduleArt()
+addEventListener('qualitychange',()=>{if(!intro.open)resizeBloom();scheduleArt()});
+function reflow(){
+ if(!intro.open)return;
+ studio.cancel(resizeJob);
+ resizeJob=studio.request(()=>{
+  if(!intro.open)return;
+  const box=slot.getBoundingClientRect();
+  const current=[intro.clientWidth,intro.clientHeight,box.left,box.top,box.width];
+  if(current.some((v,i)=>Math.abs(v-placement[i])>.25))layout(move.currentTime||0)
+ })
+}
+addEventListener('resize',reflow);
+document.addEventListener('visibilitychange',()=>{
+ if(intro.open)for(const animation of animations){
+  if(document.hidden&&animation.playState==="running")animation.pause();
+  else if(!document.hidden&&animation.playState==="paused")animation.play()
+ }
 });
-addEventListener('resize',()=>{if(intro.open&&(w!==intro.clientWidth||h!==intro.clientHeight))layout()});
 document.addEventListener('DOMContentLoaded',()=>{
- document.fonts.addEventListener('loadingdone',()=>{destination=null});
+ document.fonts.addEventListener('loadingdone',reflow);
  motion.addEventListener('change',()=>{if(intro.open)end()});
  document.querySelector('#replay').onclick=begin;
  let seen=false;try{seen=sessionStorage.bloomSeen;if(!location.hash&&!document.body.dataset.album)sessionStorage.bloomSeen='1'}catch{}
