@@ -79,7 +79,7 @@ function changeMode(mode){
  })
 }
 window.addEventListener('motionchange',stopMoves);
-window.addEventListener('resize',stopMoves);
+window.addEventListener('layoutwidthchange',stopMoves);
 grid.addEventListener('click',stopMoves,true);
 for(const filter of filters)filter.addEventListener('click',stopMoves,true);
 for(const id of ['grid','shelf','tracks'])pick(id).onclick=()=>changeMode(id);
@@ -123,7 +123,10 @@ pick('issuer').onchange = () => listCredentials(false);
 expand16.onclick = () => {
  const opening = expand16.getAttribute('aria-expanded') !== 'true';
  listCredentials(opening);
- if (!opening) pick('issuer').focus();
+ if (!opening) {
+  pick('issuer').focus({preventScroll:true});
+  pick('archive16').scrollIntoView({behavior:paused?'instant':'smooth'});
+ }
 };
 listCredentials(false);
 pick('print').onclick=()=>window.print();
@@ -311,7 +314,7 @@ if(matchMedia('(hover:hover) and (pointer:fine)').matches){
   journey={from:position,start:last,duration:Math.min(1450,480+Math.sqrt(Math.abs(goal-position))*10),target};
   job=studio.request(advance)
  });
- for(const type of ['pointerdown','touchstart','keydown','resize','popstate','hashchange','motionchange','pagehide'])
+ for(const type of ['pointerdown','touchstart','keydown','layoutwidthchange','popstate','hashchange','motionchange','pagehide'])
   window.addEventListener(type,stop,{capture:true,passive:true});
  document.addEventListener('visibilitychange',stop)
 })();

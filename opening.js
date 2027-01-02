@@ -25,8 +25,11 @@ const studio=(()=>{
   lastStamp=time;
   if(delta>0&&delta<120){
    slowFrames=delta>27?slowFrames+1:Math.max(0,slowFrames-1);
-   if(slowFrames>=8&&!economy){
-    economy=true;window.dispatchEvent(new Event('qualitychange'))
+   if(slowFrames>=8&&!document.documentElement.classList.contains('light-render')){
+    document.documentElement.classList.add('light-render');
+    if(!economy){
+     economy=true;window.dispatchEvent(new Event('qualitychange'))
+    }
    }
   }
   try{
@@ -55,6 +58,15 @@ const studio=(()=>{
   cancel(id){if(tasks.delete(id))plan()}
  }
 })();
+// Mobile browser controls change the viewport height during ordinary scrolling.
+// Only cancel horizontal layout transitions when the available width changes.
+let layoutWidth=document.documentElement.clientWidth;
+window.addEventListener('resize',()=>{
+ const next=document.documentElement.clientWidth;
+ if(next===layoutWidth)return;
+ layoutWidth=next;
+ window.dispatchEvent(new Event('layoutwidthchange'))
+});
 const preference=matchMedia('(prefers-reduced-motion: reduce)');
 let paused=preference.matches;
 window.motionPolicy={get matches(){return paused},addEventListener:(type,fn)=>window.addEventListener('motionchange',fn)};
@@ -115,6 +127,7 @@ function layout(at=0){
   return total*(u-.62*Math.sin(2*Math.PI*u)/(2*Math.PI))
  });
  let offset=0;
+ const trails=[];
  for(let i=0;i<3;i++){
   const path=paths[i],len=lengths[i];
   const frames=samples.map(dist=>{
@@ -127,7 +140,12 @@ function layout(at=0){
   for(const [span,color,opacity] of [[64,'#a6ceed',.44],[34,'#e5acda',.55],[12,'#ffd1ac',.75]]){
    const l=span/scale;
    const light=element('path',{d:path.getAttribute('d'),stroke:color,fill:'none','stroke-width':2.1,'stroke-linecap':'round','stroke-dasharray':l+' '+(total*3)},path.parentNode);
-   animate(light,samples.map(dist=>({strokeDashoffset:(l+offset-dist)+'px',opacity:dist>total-1?0:opacity})),drawMs)
+   // Keep the inactive paths out of the paint pass before and after the pen.
+   trails.push(light);
+   animate(light,samples.map(dist=>({
+    strokeDashoffset:(l+offset-dist)+'px',
+    opacity:dist<offset||dist>offset+len+l||dist>total-1?0:opacity
+   })),drawMs)
   }
   offset+=len
  }
@@ -150,6 +168,7 @@ function layout(at=0){
  clock=animate(stage,[{opacity:1},{opacity:1}],drawMs);
  clock.onfinish=()=>{
   if(!intro.open)return;
+  for(const trail of trails)trail.remove();
   for(const p of paths.slice(0,3))p.style.strokeDasharray='none';
   if(!landing){
    landing=true;document.body.classList.add('landing');

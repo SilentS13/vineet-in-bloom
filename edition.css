@@ -298,3 +298,26 @@ main[tabindex="-1"]:focus,section[tabindex="-1"]:focus{outline:none}
  #contact .button{padding-inline:6px}
  #contact .primary,#contact #email{grid-column:1/-1}
 }
+
+/* Keep focus legible against the changing wash and controls easy to tap. */
+@media screen{
+ :is(.about-inner,.interests,.campus,.reading,.credential) p{text-wrap:pretty}
+ .night :focus-visible{outline-color:#f5cef3}
+ :is(.modes,.contact-links,.footer,.filters) button,.contact-links a{touch-action:manipulation}
+ #credentials .credential-issuer{font-size:15px;letter-spacing:.035em}
+ #credentials .credential{scroll-margin-top:100px}
+ #details{scrollbar-gutter:stable}
+}
+@media (pointer:coarse), (max-width:650px){
+ .footer button,.contact-note a,.filters button{min-height:44px}
+ .contact-note a{display:inline-flex;align-items:center}
+}
+
+/* Reserve animation time for the moving pen, flowers and album transitions. */
+.drawing:not(.landing):before,
+.drawing:not(.landing) .gradient-text,
+.light-render body:before,
+.light-render body:not(.landing) .gradient-text{animation-play-state:paused}
+.light-render .header{backdrop-filter:none}
+.light-render #wash{transition:none}
+.light-render body:before{will-change:auto}

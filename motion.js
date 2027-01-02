@@ -127,4 +127,4 @@ function settleAlbum(){
  clearAlbum();if(close)dialog.close()
 }
 window.addEventListener('motionchange',settleAlbum);
-window.addEventListener('resize',settleAlbum);
+window.addEventListener('layoutwidthchange',settleAlbum);

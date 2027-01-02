@@ -281,6 +281,7 @@ const prefixes=strokes.map(points=>{
  }
  return checkpoints
 });
+const botanyLabel=document.querySelector('#botany');
 let thin=false;
 flower.style.willChange='transform';
 function resizeBloom(width=slot.clientWidth){
@@ -407,7 +408,7 @@ function bloom(seconds){
  if(document.body.classList.contains("drawing"))return;
  const ratio=flower.width/500;ctx.setTransform(ratio,0,0,ratio,0,0);
  ctx.lineCap='round';ctx.strokeStyle=bloomInk();
- const label=document.querySelector("#botany"),n=Math.floor(seconds/6+.2784)%8,name=specimens[n].name;if(label.dataset.name!==name){label.dataset.name=name;label.textContent="0"+(n+1)+" / "+name+"　↻"}
+ const label=botanyLabel,n=Math.floor(seconds/6+.2784)%8,name=specimens[n].name;if(label.dataset.name!==name){label.dataset.name=name;label.textContent="0"+(n+1)+" / "+name+"　↻"}
  ctx.clearRect(0,0,500,500);ctx.lineWidth=thin?2.15:1.55;ctx.lineJoin='round';
  const tail=pearlTail?new Path2D():null;
  traceBloom(seconds,tail);
@@ -494,6 +495,9 @@ function turn(box,width){
 function mapJourney(){
  if(!documentHeight)documentHeight=root.scrollHeight;
  const width=root.clientWidth,box=slot.getBoundingClientRect(),end=signatureBox.getBoundingClientRect();
+ // Preserve the existing SVG and glint when only viewport height changes.
+ const geometry=[width,box.right,box.top+scrollY,box.width,end.left,end.top+scrollY,end.width,end.height];
+ if(journey && geometry.every((value,i)=>Math.abs(value-journey.geometry[i])<.1))return;
  const {x,y,dx,drop,margin}=turn(box,width);
  const startY=y+scrollY,base=startY+drop;
  const sy=end.top+scrollY+end.width*42/800;
@@ -532,7 +536,7 @@ function mapJourney(){
  const total=route.getTotalLength(),stroke=(box.width<320?2.15:1.55)*box.width/500;
  route.setAttribute('stroke-width',stroke);glint.setAttribute('stroke-width',stroke*1.38);
  ribbon.style.cssText='left:'+left+'px;top:'+top+'px;width:'+(width-left)+'px;height:'+(end.bottom+scrollY-top+3)+'px';
- journey={lengths,total,base,sy,first,size:box.width/500};previousLength=-1;
+ journey={geometry,lengths,total,base,sy,first,size:box.width/500};previousLength=-1;
  drawJourney()
 }
 function drawJourney(){
@@ -594,6 +598,9 @@ function measureChapters(){
 const chapterObserver=new ResizeObserver(measureChapters);
 for(const section of document.querySelectorAll('main>section,header,footer'))chapterObserver.observe(section);
 
+const progressBar=document.querySelector('#progress');
+const washColors=['#c6e6ff','#ffd7e3','#d4c7fa','#c7eced','#ffd8e2'];
+let washStep=-1;
 function scrollArt(){
  queued=false;
  const h=innerHeight;
@@ -604,9 +611,14 @@ function scrollArt(){
   activeChapter?.classList.remove('here');current?.classList.add('here');activeChapter=current
  }
  const progress=Math.min(1,Math.max(0,scrollY/Math.max(1,documentHeight-h)));
- document.querySelector("#progress").style.transform="scaleX("+progress+")";const colors=['#c6e6ff','#ffd7e3','#d4c7fa','#c7eced','#ffd8e2'];
- const loc=Math.max(0,Math.min(3.999,progress*4)),idx=Math.floor(loc);
- wash.style.backgroundColor='color-mix(in srgb,'+colors[idx]+' '+(100-(loc-idx)*100)+'%,'+colors[idx+1]+')';
+ progressBar.style.transform='scaleX('+progress+')';
+ // CSS interpolates the tint. Keep the moving thread at full frame resolution.
+ const step=Math.max(0,Math.round(progress*48));
+ if(step!==washStep){
+  washStep=step;
+  const loc=step/12,idx=Math.min(3,Math.floor(loc));
+  wash.style.backgroundColor='color-mix(in srgb,'+washColors[idx]+' '+(100-(loc-idx)*100)+'%,'+washColors[idx+1]+')';
+ }
  drawJourney()
 }
 function scheduleArt(){if(!queued){queued=true;studio.request(scrollArt)}}
